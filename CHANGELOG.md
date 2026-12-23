@@ -1,6 +1,6 @@
 # Changelog
 
-## 4.2.2
+## 4.2.3
 
 A new start. vaken is now a small read-only side pane: it reads and shows, and never acts.
 

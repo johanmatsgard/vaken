@@ -1,5 +1,5 @@
 // Every word the pane shows, in one table. Each name starts with the row or press it belongs to (W2 to W14, P2 to P5, S for a state).
-import { tokenWords } from './format'
+import { sizeWords } from './format'
 
 export const W = {
   // Group labels
@@ -41,7 +41,7 @@ export const W = {
   // "full" gives way to "left" so the line stays whole in the narrowest pane; the bar still shows how full
   w2Replies: (p: number, n: number): string => `${p}% · ~${n} ${n === 1 ? 'reply' : 'replies'} left`,
   // On hover, in the place of the figure: the size itself
-  w2Size: (tokens: number, window: number): string => `${tokenWords(tokens)} of ${tokenWords(window)}`,
+  w2Size: (tokens: number, window: number): string => `${sizeWords(tokens)} of ${sizeWords(window)}`,
   w2What: 'How full this chat is. Near the top, answers get slower and use more of your limit: compact. Replies left is how many more, at the pace of the last few, before the app compacts on its own.',
   // A helper agent of this chat that has shown no progress for a while: the label carries how long, the value its task and how many more
   helperLabel: (span: string): string => `Helper stuck? ${span}`,

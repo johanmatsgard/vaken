@@ -78,7 +78,7 @@ export function spanWords(ms: number): string {
 }
 
 // 127000 is 127k and 1000000 is 1M
-export function tokenWords(n: number): string {
+export function sizeWords(n: number): string {
   if (n >= MILLION) return `${Number((n / MILLION).toFixed(1))}M`
   if (n >= THOUSAND) return `${Math.round(n / THOUSAND)}k`
   return String(n)

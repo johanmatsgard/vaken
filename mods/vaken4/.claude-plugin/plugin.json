@@ -1,6 +1,6 @@
 {
   "name": "vaken",
-  "version": "4.2.2",
+  "version": "4.2.3",
   "description": "A small read-only side pane for Claude Code Desktop: which chat needs you, how full this one is, and your plan limits.",
   "author": {
     "name": "Johan Matsgard"
