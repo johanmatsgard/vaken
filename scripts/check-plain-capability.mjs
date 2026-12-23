@@ -2,7 +2,7 @@
 // use of the name `$` must be either a plain call `$.noun.method(...)` (exactly two property levels) or a whole argument `f($)` to a function declared with `function`
 // at the top level of the same file (that helper call may stand anywhere), and a `$.noun.method(...)` call must stand as a statement, a variable initializer, a return value, an arrow's concise body, or be awaited in one of those.
 // Nothing may be wrapped around it: no parentheses, casts, "!", "?.", brackets, further property access, template, operator, literal or other call argument.
-// Finds the typescript JS API through scripts/find-typescript.mjs (TS 7 and newer ship none). Run: node scripts/check-plain-capability.mjs [--selftest]
+// Finds the typescript JS API through scripts/find-typescript.mjs (TS 7 and newer ship none). Run: node scripts/check-plain-capability.mjs [--mod NAME] [--selftest] (NAME is a folder under mods/; the default is vaken4)
 import fs from 'fs'
 import path from 'path'
 import { findTypescript } from './find-typescript.mjs'
@@ -113,7 +113,8 @@ if (process.argv.includes('--selftest')) {
 
 const walk = d => fs.readdirSync(d).flatMap(f => { const p = path.join(d, f); return fs.statSync(p).isDirectory() ? walk(p) : /\.tsx?$/.test(f) ? [p] : [] })
 process.chdir(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'))
-const found = walk('mods/cockpit/hooks').flatMap(f => { const text = fs.readFileSync(f, 'utf8'); return [...scan(f, text), ...scanJsxNames(f, text)] })
+const modAt = process.argv.indexOf('--mod')
+const found = walk(`mods/${modAt >= 0 ? process.argv[modAt + 1] : 'vaken4'}/hooks`).flatMap(f => { const text = fs.readFileSync(f, 'utf8'); return [...scan(f, text), ...scanJsxNames(f, text)] })
 if (found.length > 0) {
   console.log(found.join('\n'))
   console.log(`check-plain-capability: ${found.length} use(s) of $ that are not plain`)

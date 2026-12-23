@@ -11,7 +11,7 @@ export function findTypescript() {
   const add = p => { if (p) try { cands.push(path.resolve(path.dirname(fs.realpathSync(p)), '..', 'lib', 'typescript.js')) } catch {} }
   if (process.env.TYPESCRIPT_JS) cands.push(process.env.TYPESCRIPT_JS)
   add(process.env.TSC)
-  try { add(execFileSync(process.platform === 'win32' ? 'where' : 'which', ['tsc'], { encoding: 'utf8' }).split('\n')[0].trim()) } catch {}
+  try { add(execFileSync(process.platform === 'win32' ? 'where' : 'which', ['tsc'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n')[0].trim()) } catch {}
   const home = os.homedir()
   try {
     for (const a of fs.readdirSync(home)) {

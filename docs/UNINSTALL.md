@@ -1,43 +1,41 @@
 # Uninstall
 
-Do the steps in this order.
+## Remove vaken
 
-1. **Delete what vaken stored.** In Claude Code Desktop, open the pane, then Settings, then Advanced. At the bottom, press "Delete everything vaken stored". The first press shows what would go. Press again to delete. Do this first: after you remove the plugin, the button is gone.
+```
+claude plugin uninstall vaken@vaken
+claude plugin marketplace remove vaken
+```
 
-   A pause you turned on with `/vaken-pause` stays on after this step. It is a safety stop. Type `/vaken-pause off` before step 2 if you want it off. After step 2 the command is gone.
+vaken writes no files, so there is nothing else to remove. While it runs it deletes its own store rows a day after their last change. The last few rows and its three kinds of small keys (session ids, folder names, state words, counts, usage percentages and times, no chat text) stay in the Claude Code plugin store on this computer. [PRIVACY.md](../PRIVACY.md) lists what they hold.
 
-2. **Remove the plugin.**
+## Leftovers of the old vaken
 
-   ```
-   claude plugin uninstall vaken@vaken
-   claude plugin marketplace remove vaken
-   ```
+If you used vaken 3.7 or older, it may have written the files below. vaken 4 never writes or deletes files, so it leaves them alone. Delete them by hand if you wish. Look before you delete.
 
-3. **Check what is left.** Some names still say "cockpit": the plugin store keys start with `cockpit:` and the data folder is `~/.claude/cockpit`. [PRIVACY.md](../PRIVACY.md) says why.
+1. **Its data folder.** `~/.claude/cockpit/` ("cockpit" was the old vaken's inner name).
 
-   "Delete everything" removes the keys and the contents of the folder. It keeps a pause that is on. It leaves the empty folder and the files in steps 4 and 5. Check the folder, then remove it:
+   macOS:
 
    ```
    ls -la ~/.claude/cockpit
    rm -r ~/.claude/cockpit
    ```
 
-   On Windows 11, "Delete everything" does not remove the folder. Look at it in PowerShell, then remove it in File Explorer:
+   Windows 11 (PowerShell):
 
    ```
    Get-ChildItem $env:USERPROFILE\.claude\cockpit
+   Remove-Item -Recurse $env:USERPROFILE\.claude\cockpit
    ```
 
-4. **Remove files inside your projects, if you want.** vaken may have written these in a project. "Delete everything" does not touch them.
+2. **Files in your projects.**
 
-   - `.claude/cockpit-packet.md`
-   - `.claude/cockpit-tasks.md`
-   - `.claude/cockpit-eyes/`
-   - `.claude/cockpit-decisions*.md` and `.claude/cockpit-audit*.md`, with their numbered copies such as `cockpit-audit-2.md`
+   - `.claude/agents/vaken-*.md`, if you turned on "Set up agents for me".
+   - The block in the project `CLAUDE.md` that starts with `<!-- cockpit:begin -->` and ends with `<!-- cockpit:end -->`. Delete those two lines and what is between them.
+   - `.claude/cockpit-packet.md`, `.claude/cockpit-eyes/`, `.claude/cockpit-tasks.md`, `.claude/cockpit-decisions*.md` and `.claude/cockpit-audit*.md` (with numbered copies such as `cockpit-audit-2.md`).
    - `.claude/worktrees/`, if you ran a task list. Each folder there is a copy of the project made for a task. Look inside before you remove one: a copy can hold work you did not keep.
-   - `.claude/agents/vaken-*.md`, if you turned on "Set up agents for me" or ran `/vaken-tasks agents make yes`.
-   - The block in the project `CLAUDE.md` that starts with `<!-- cockpit:begin -->` and ends with `<!-- cockpit:end -->`, if you turned on "Set up agents for me". Delete those lines and what is between them.
 
-5. **Remove files in your home folder, if you want.** `~/.claude/agents/vaken-*.md` holds the starter agents, or the agent files of "Set up agents for me" with the place "All projects". "Delete everything" does not touch them.
+3. **Files in your home folder.** `~/.claude/agents/vaken-*.md`: agent files of "Set up agents for me" with the place "All projects", and the starter agents `vaken-lookup.md` and `vaken-reviewer.md`.
 
-vaken never changes your `settings.json`. It never writes the `CLAUDE.md` in your home folder.
+The old store keys (those that start with `cockpit:`) need nothing from you: vaken 4 removes them each time a session starts.

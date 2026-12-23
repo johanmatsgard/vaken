@@ -1,0 +1,18 @@
+{
+  "name": "vaken",
+  "version": "4.2.1",
+  "description": "A small read-only side pane for Claude Code Desktop: which chat needs you, how full this one is, and your plan limits.",
+  "author": {
+    "name": "Johan Matsgard"
+  },
+  "license": "MIT",
+  "engines": {
+    "claude-code": ">=2.1.335"
+  },
+  "homepage": "https://github.com/johanmatsgard/vaken",
+  "repository": "https://github.com/johanmatsgard/vaken",
+  "privacyPolicyUrl": "https://github.com/johanmatsgard/vaken/blob/main/PRIVACY.md",
+  "documentationUrl": "https://github.com/johanmatsgard/vaken#readme",
+  "supportUrl": "https://github.com/johanmatsgard/vaken/issues",
+  "keywords": ["side pane", "needs you", "usage", "plan limits", "context", "sessions"]
+}

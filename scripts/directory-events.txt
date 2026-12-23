@@ -1,6 +1,8 @@
 # The event names the plugin directory knows: every noun.verb key of the engine type file it checks against (Claude Code 2.1.277), and classic.<Name>.
 # A hook on a name not listed here is blocked by the directory, even when a newer Claude Code has it. scripts/check-directory.mjs reads this file.
-# Refresh it only when the directory says its list grew (docs/release/DIRECTORY-LESSONS.md says how).
+# Refresh it only when the directory says its list grew: take every noun.verb key of the newer engine type file, and add them here.
+# One name is newer than that file: session.state, the event vaken hears a wait on the person by. The public copy of the engine types has it; no scan has
+# proven yet that the directory does. docs/release/DIRECTORY-LESSONS.md says what to do if it is blocked.
 agent.list
 agent.offer
 agent.register
@@ -92,6 +94,7 @@ session.receive
 session.repo
 session.root
 session.start
+session.state
 session.surface
 session.surfaces
 session.turns

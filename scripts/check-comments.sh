@@ -3,7 +3,7 @@
 # dates, the word for who owns the project, live-round words, and links to docs that do not ship.
 # Looks at comments (// and /* */ in .ts .tsx .mjs .js, # in .sh .py) and at test titles (the first string of each test( call
 # under tests/, which also must not hold a short task code or review words), never at other code or strings.
-# Scans mods/cockpit/hooks, tests/cockpit and scripts. Skips the test-driver scripts, scripts/types/*.d.ts
+# Scans mods/vaken4/hooks and tests/vaken4, the legacy mods/cockpit/hooks and tests/cockpit where they exist, and scripts. Skips the test-driver scripts, scripts/types/*.d.ts
 # and every path in scripts/release/cut.txt or ask.txt (they do not ship).
 # A docs/ link is fine when the doc matches scripts/release/keep.txt. When those lists are missing
 # (the public copy), a docs/ link is fine when the linked file exists, and no path is skipped for the lists.

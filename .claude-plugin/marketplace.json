@@ -1,14 +1,14 @@
 {
   "name": "vaken",
-  "description": "vaken: mission control for Claude Code Desktop.",
+  "description": "vaken: a small read-only side pane for Claude Code Desktop.",
   "owner": {
     "name": "Johan Matsgard"
   },
   "plugins": [
     {
       "name": "vaken",
-      "source": "./mods/cockpit",
-      "description": "Mission control for Claude Code Desktop: what needs you, plan limits, context, agents and a safety stop."
+      "source": "./mods/vaken4",
+      "description": "A small read-only side pane for Claude Code Desktop: which chat needs you, how full this one is, and your plan limits."
     }
   ]
 }
