@@ -15,10 +15,10 @@ import { textOf } from '../hooks/text'
 import { CLOSED, HOUR, MIN, NOW, SEC, UTC24, agents, facts, limits, modelOf, row, sheetOf, usage } from './kit'
 import type { Zone } from '../hooks/format'
 
-const val = (s: ReturnType<typeof sheetOf>, key: string) => [...s.chat, ...(s.limits ?? [])].find(l => l.key === key)?.value
+const val = (s: ReturnType<typeof sheetOf>, key: string) => [...s.chat, ...(s.limits ?? [])].find(l => l.slot === key)?.value
 
 test('a hover answer never says read within 30 seconds while the figures are stale', () => {
-  const whats = (s: ReturnType<typeof sheetOf>) => [...s.chat, ...(s.limits ?? [])].filter(l => ['size', 'five', 'week', 'credits'].includes(l.key)).map(l => l.what)
+  const whats = (s: ReturnType<typeof sheetOf>) => [...s.chat, ...(s.limits ?? [])].filter(l => ['size', 'five', 'week', 'credits'].includes(l.slot)).map(l => l.what)
   const fresh = whats(sheetOf({ usage: usage({ rateLimits: [...limits(), { kind: 'spend_limit', percentUsed: 10 }] }) }))
   expect(fresh.every(w => /(Read at most 30 seconds ago|The app gave it at most 5 minutes ago)\.$/.test(w))).toBe(true)
   const old = whats(sheetOf({ usage: usage({ rateLimits: [...limits(), { kind: 'spend_limit', percentUsed: 10 }] }), usageAt: NOW - 3 * MIN }))
@@ -27,7 +27,7 @@ test('a hover answer never says read within 30 seconds while the figures are sta
 })
 
 test('the cache hover says the cloud is not seen, so the figure may be too long there', () => {
-  expect(sheetOf().chat.find(l => l.key === 'cheap')?.what).toContain('vaken cannot see the cloud')
+  expect(sheetOf().chat.find(l => l.slot === 'cheap')?.what).toContain('vaken cannot see the cloud')
 })
 
 test('a figure older than 30 seconds says its age', () => {
@@ -332,7 +332,7 @@ test('without a real window the model window stands', () => {
 test('a limit figure the app gave more than five minutes ago says its age on its row, and a newer share or a helper that got further keeps it plain', () => {
   // The app gives limit figures only with a reply: a chat quiet for 12 minutes shows figures 12 minutes old
   const quiet = [row('me', { state: 'done', lastReplyAt: NOW - 12 * MIN })]
-  const week = (s: ReturnType<typeof sheetOf>) => (s.limits ?? []).find(l => l.key === 'week')?.value
+  const week = (s: ReturnType<typeof sheetOf>) => (s.limits ?? []).find(l => l.slot === 'week')?.value
   expect(week(sheetOf({ rows: quiet }))).toBe('20% · 12 min ago')
   // At five minutes it is still plain
   expect(week(sheetOf({ rows: [row('me', { state: 'done', lastReplyAt: NOW - 5 * MIN })] }))).toBe('20% used')
@@ -361,7 +361,7 @@ test('/vaken gives each limit its reset time and the age of the figure itself, n
 
 test('a model week and Extra usage say their age too, and an old high one still needs the person while its window runs', () => {
   const s = sheetOf({ rows: [row('me', { state: 'done', lastReplyAt: NOW - 3 * HOUR })], usage: usage({ rateLimits: limits({ seven_day_opus: 90, spend_limit: 80 }) }) })
-  const of = (key: string) => s.limits?.find(l => l.key === key)
+  const of = (key: string) => s.limits?.find(l => l.slot === key)
   expect([of('seven_day_opus')?.value, of('seven_day_opus')?.tone]).toEqual(['90% · 3 h ago', 'warn'])
   expect([of('credits')?.value, of('credits')?.tone]).toEqual(['80% · 3 h ago', 'warn'])
 })
@@ -372,8 +372,8 @@ test('times are in 24-hour form', () => {
 
 test('a chat that had replies vaken never saw is not a new one', () => {
   const s = sheetOf({ rows: [row('me', { state: 'new' })], usage: usage({ context: { tokens: 130_000, window: 200_000, percent: 65 } }) })
-  expect(s.presses.map(p => p.key)).toEqual([])
-  expect(s.chat.find(l => l.key === 'cheap')?.value).toBe('known after a reply')
+  expect(s.presses.map(p => p.slot)).toEqual([])
+  expect(s.chat.find(l => l.slot === 'cheap')?.value).toBe('known after a reply')
 })
 
 test('a date at the end of a folder name is kept, a worktree code is not', () => {

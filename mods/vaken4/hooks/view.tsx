@@ -41,50 +41,50 @@ export function drawSheet(el: El, sheet: Sheet, act: Actions, motion: boolean, c
   const { Box, Text, Svg, Button } = el
   const p = INK
   // A gap of `pt` points across: a Box sized in text columns (fractions work); a thin drawing that narrow was not placed live
-  const spaceX = (key: string, pt: number) => (pt <= ZERO ? null : <Box key={key} flexShrink={ZERO} width={pt / COL_PT_MID} />)
+  const spaceX = (k: string, pt: number) => (pt <= ZERO ? null : <Box key={k} flexShrink={ZERO} width={pt / COL_PT_MID} />)
   // A gap of `pt` points down: a Box sized in rows (fractions work), since a drawing a fraction of a cell wide may not be placed at all
-  const spaceY = (key: string, pt: number) => (pt <= ZERO ? null : <Box key={key} flexShrink={ZERO} height={pt / TEXT_ROW} />)
+  const spaceY = (k: string, pt: number) => (pt <= ZERO ? null : <Box key={k} flexShrink={ZERO} height={pt / TEXT_ROW} />)
   // A row exactly `tall` points high: an empty box of that height (in rows) sets it, the content is centred on it
   const strut = (tall: number) => <Box width={ZERO} flexShrink={ZERO} height={tall / TEXT_ROW} />
 
   // A rounded shape in the flow: a left cap, a middle that stretches and holds the content, a right cap; `role` is its colour
-  const rounded = (key: string, tall: number, r: number, role: Role & keyof typeof INK, middle: Kids, grow = true, under?: Role, caps: 'both' | 'right' = 'both') => {
+  const rounded = (k: string, tall: number, r: number, role: Role & keyof typeof INK, middle: Kids, grow = true, under?: Role, caps: 'both' | 'right' = 'both') => {
     const inner = [
-      caps === 'both' ? <Svg key={`${key}-l`} source={capSvg('left', tall, r, role)} alt={CORNER_ALT} width={r} height={tall} /> : null,
-      <Box key={`${key}-mid`} flexGrow={ONE} flexShrink={ONE} minWidth={ZERO} flexDirection="row" alignItems="center" backgroundColor={p[role]}>{middle}</Box>,
-      <Svg key={`${key}-r`} source={capSvg('right', tall, r, role, under)} alt={CORNER_ALT} width={r} height={tall} />,
+      caps === 'both' ? <Svg key={`${k}-l`} source={capSvg('left', tall, r, role)} alt={CORNER_ALT} width={r} height={tall} /> : null,
+      <Box key={`${k}-mid`} flexGrow={ONE} flexShrink={ONE} minWidth={ZERO} flexDirection="row" alignItems="center" backgroundColor={p[role]}>{middle}</Box>,
+      <Svg key={`${k}-r`} source={capSvg('right', tall, r, role, under)} alt={CORNER_ALT} width={r} height={tall} />,
     ]
     return grow
-      ? <Box key={key} flexGrow={ONE} flexShrink={ONE} flexDirection="row">{inner}</Box>
-      : <Box key={key} flexShrink={ZERO} flexDirection="row">{inner}</Box>
+      ? <Box key={k} flexGrow={ONE} flexShrink={ONE} flexDirection="row">{inner}</Box>
+      : <Box key={k} flexShrink={ZERO} flexDirection="row">{inner}</Box>
   }
 
   // A row that lights under the pointer: one keyed box carries the hover fill, two corner masks round it. Only a row that opens,
   // closes or acts lights: a plain fact passes no colour and stays still under the pointer. The middle has no key, so what it shows on
   // hover follows the whole row; `over` is laid on top, inside the row
-  const surface = (key: string, tall: number, r: number, hoverColour: string | undefined, middle: Kids, outside: Role, over: RenderChildren = null) => (
-    <Box key={key} flexGrow={ONE} flexShrink={ONE} minWidth={ZERO} flexDirection="row" {...(hoverColour === undefined ? {} : { hover: { backgroundColor: hoverColour } })}>
-      <Svg key={`${key}-ml`} source={maskSvg('left', tall, r, outside)} alt={CORNER_ALT} width={r} height={tall} />
+  const surface = (k: string, tall: number, r: number, hoverColour: string | undefined, middle: Kids, outside: Role, over: RenderChildren = null) => (
+    <Box key={k} flexGrow={ONE} flexShrink={ONE} minWidth={ZERO} flexDirection="row" {...(hoverColour === undefined ? {} : { hover: { backgroundColor: hoverColour } })}>
+      <Svg key={`${k}-ml`} source={maskSvg('left', tall, r, outside)} alt={CORNER_ALT} width={r} height={tall} />
       <Box flexGrow={ONE} flexShrink={ONE} minWidth={ZERO} flexDirection="row" alignItems="center">{middle}</Box>
-      <Svg key={`${key}-mr`} source={maskSvg('right', tall, r, outside)} alt={CORNER_ALT} width={r} height={tall} />
+      <Svg key={`${k}-mr`} source={maskSvg('right', tall, r, outside)} alt={CORNER_ALT} width={r} height={tall} />
       {over}
     </Box>
   )
 
   // The unseen press over a row that opens and closes: blanks alone, laid inside the box that lights, so the arrow, the words and the
   // empty middle all press. `inPt` is how much narrower the row is than the pane's content
-  const cover = (key: string, inPt: number, onPress: () => void) => (
-    <Box key={`${key}-cover`} position="absolute" top={ZERO} bottom={ZERO} left={ZERO} right={ZERO} overflow="hidden" justifyContent="center">
-      <Button key={key} label={coverBlanks(columns, inPt)} plain hover={{ backgroundColor: HOVER_CLEAR }} onPress={onPress} />
+  const cover = (k: string, inPt: number, onPress: () => void) => (
+    <Box key={`${k}-cover`} position="absolute" top={ZERO} bottom={ZERO} left={ZERO} right={ZERO} overflow="hidden" justifyContent="center">
+      <Button key={k} label={coverBlanks(columns, inPt)} plain hover={{ backgroundColor: HOVER_CLEAR }} onPress={onPress} />
     </Box>
   )
 
   // A heading's words as the app's own pane headings (Environment, Outputs, Changes): row size, the main text colour, a
   // count dimmer. The grey sidebar-label look read smaller and fainter than every other heading on the screen
-  const heading = (words: string, key: string) => {
+  const heading = (words: string, k: string) => {
     const counted = /^(.*) (\d+)$/.exec(words)
     return (
-      <Text key={key} color={p.text}>
+      <Text key={k} color={p.text}>
         {counted === null ? words : counted[1]}
         {counted === null ? null : <Text dimColor>{` ${counted[2]}`}</Text>}
       </Text>
@@ -110,25 +110,25 @@ export function drawSheet(el: El, sheet: Sheet, act: Actions, motion: boolean, c
   // figure. A thin line parts it from the group above. Every group opens and closes by an unseen press laid over the whole row
   // (a desktop draws words inside a Button in its own larger button type, and draws its name over any words it holds, so the
   // press is blanks alone and a reader meets the heading's own words beside it)
-  const label = (key: string, words: string, f: Fold, first = false) => (
-    <Box key={key} flexDirection="column">
-      {first ? null : <Box key={`${key}-line`} flexShrink={ZERO} height={DIVIDER / TEXT_ROW} backgroundColor={p.divider} />}
-      <Box key={`${key}-row`} flexDirection="row" alignItems="center">
+  const label = (k: string, words: string, f: Fold, first = false) => (
+    <Box key={k} flexDirection="column">
+      {first ? null : <Box key={`${k}-line`} flexShrink={ZERO} height={DIVIDER / TEXT_ROW} backgroundColor={p.divider} />}
+      <Box key={`${k}-row`} flexDirection="row" alignItems="center">
         {strut(GROUP_ROW)}
         {/* the heading opens and closes its group, so it lights under the pointer as the app's sidebar group headings do: a rounded
             box and a brighter chevron. The press lies inside the lit box: laid beside it, it took the pointer and nothing lit */}
-        {surface(`${key}-lit`, HEAD_LIT, NATIVE_ROW_R, p.hover, [
+        {surface(`${k}-lit`, HEAD_LIT, NATIVE_ROW_R, p.hover, [
           strut(HEAD_LIT),
-          spaceX(`${key}-x`, FLAT_IN - NATIVE_ROW_R),
+          spaceX(`${k}-x`, FLAT_IN - NATIVE_ROW_R),
           /* the heading never shrinks: in a narrow pane the folded summary is cut at its end, the heading never wraps onto two lines */
-          <Box key={`${key}-wb`} flexShrink={ZERO}>{heading(words, `${key}-w`)}</Box>,
-          spaceX(`${key}-g`, HEAD_CHEV_GAP),
+          <Box key={`${k}-wb`} flexShrink={ZERO}>{heading(words, `${k}-w`)}</Box>,
+          spaceX(`${k}-g`, HEAD_CHEV_GAP),
           chevron(f.open),
-          <Box key={`${key}-s`} flexGrow={ONE} minWidth={MARK_GAP / COL_PT_MID} />,
-          f.open ? null : <Box key={`${key}-v`} flexShrink={ONE} minWidth={ZERO}><Text color={p.label} tabular wrap="truncate-end">{f.summary}</Text></Box>,
-          f.open || f.age === undefined ? null : <Box key={`${key}-a`} flexShrink={ZERO}><Text color={p.label} tabular wrap="truncate-end">{f.age}</Text></Box>,
-          spaceX(`${key}-r`, FLAT_IN - NATIVE_ROW_R),
-        ], 'ground', cover(`${key}-fold`, ZERO, () => act.fold(f.id, f.open)))}
+          <Box key={`${k}-s`} flexGrow={ONE} minWidth={MARK_GAP / COL_PT_MID} />,
+          f.open ? null : <Box key={`${k}-v`} flexShrink={ONE} minWidth={ZERO}><Text color={p.label} tabular wrap="truncate-end">{f.summary}</Text></Box>,
+          f.open || f.age === undefined ? null : <Box key={`${k}-a`} flexShrink={ZERO}><Text color={p.label} tabular wrap="truncate-end">{f.age}</Text></Box>,
+          spaceX(`${k}-r`, FLAT_IN - NATIVE_ROW_R),
+        ], 'ground', cover(`${k}-fold`, ZERO, () => act.fold(f.id, f.open)))}
       </Box>
     </Box>
   )
@@ -149,12 +149,12 @@ export function drawSheet(el: El, sheet: Sheet, act: Actions, motion: boolean, c
       spaceX(`${k}-r`, FLAT_IN - NATIVE_ROW_R),
     ]
     return (
-      <Box key={`${l.key}-o`} flexDirection="row">
-        {surface(l.key, NATIVE_FLAT_ROW, NATIVE_ROW_R, undefined, [
+      <Box key={`${l.slot}-o`} flexDirection="row">
+        {surface(l.slot, NATIVE_FLAT_ROW, NATIVE_ROW_R, undefined, [
           // No key on these boxes: the detail then follows the whole row
-          ...kids(l.key, (
+          ...kids(l.slot, (
             <Box flexShrink={ONE} minWidth={ZERO}>
-              <Text key={`${l.key}-v`} color={quiet} tabular wrap="truncate-end">{said}</Text>
+              <Text key={`${l.slot}-v`} color={quiet} tabular wrap="truncate-end">{said}</Text>
               {l.detail === undefined ? null : (
                 <Box position="absolute" top={ZERO} right={ZERO} minWidth="100%" display="none" hover={{ display: 'flex' }} flexDirection="row" justifyContent="flex-end" backgroundColor={p.ground}>
                   <Box flexShrink={ZERO}><Text color={quiet} tabular wrap="truncate-end">{l.detail}</Text></Box>
@@ -174,37 +174,37 @@ export function drawSheet(el: El, sheet: Sheet, act: Actions, motion: boolean, c
     const r = BAR_H / 2
     const colour = l.tone === 'warn' ? 'warnText' : 'bar'
     return (
-      <Box key={`${l.key}-bar`} flexDirection="column">
-        {spaceY(`${l.key}-a`, BAR_GAP - (NATIVE_FLAT_ROW - TEXT_ROW) / 2)}
+      <Box key={`${l.slot}-bar`} flexDirection="column">
+        {spaceY(`${l.slot}-a`, BAR_GAP - (NATIVE_FLAT_ROW - TEXT_ROW) / 2)}
         <Box flexDirection="row">
-          {spaceX(`${l.key}-l`, FLAT_IN)}
+          {spaceX(`${l.slot}-l`, FLAT_IN)}
           <Box flexGrow={ONE} flexShrink={ONE} flexDirection="row">
             {pct === 0 ? null : (
-              <Box key={`${l.key}-fill`} width={`${pct}%`} flexDirection="row">
-                {rounded(`${l.key}-f`, BAR_H, r, colour, [strut(BAR_H)], true, pct === 100 ? undefined : 'barTrack')}
+              <Box key={`${l.slot}-fill`} width={`${pct}%`} flexDirection="row">
+                {rounded(`${l.slot}-f`, BAR_H, r, colour, [strut(BAR_H)], true, pct === 100 ? undefined : 'barTrack')}
               </Box>
             )}
-            {pct === 100 ? null : rounded(`${l.key}-t`, BAR_H, r, 'barTrack', [strut(BAR_H)], true, undefined, pct === 0 ? 'both' : 'right')}
+            {pct === 100 ? null : rounded(`${l.slot}-t`, BAR_H, r, 'barTrack', [strut(BAR_H)], true, undefined, pct === 0 ? 'both' : 'right')}
           </Box>
-          {spaceX(`${l.key}-rr`, FLAT_IN)}
+          {spaceX(`${l.slot}-rr`, FLAT_IN)}
         </Box>
-        {spaceY(`${l.key}-b`, BAR_AFTER)}
-        <Svg key={`${l.key}-alt`} source={emptySvg(1, 1)} alt={W.altBar(pct)} width={ONE} height={ONE} />
+        {spaceY(`${l.slot}-b`, BAR_AFTER)}
+        <Svg key={`${l.slot}-alt`} source={emptySvg(1, 1)} alt={W.altBar(pct)} width={ONE} height={ONE} />
       </Box>
     )
   }
 
   // The press is the app's own small button: a native chip, sized by the app. Its words say what it does ("Write a handoff"),
   // so it stands alone at the text's left edge under the row that gives the reason, with no cut-off hint beside it
-  const pill = (key: string, words: string, onPress: () => void | Promise<void>) => (
-    <Button key={key} label={words} onPress={onPress} />
+  const pill = (k: string, words: string, onPress: () => void | Promise<void>) => (
+    <Button key={k} label={words} onPress={onPress} />
   )
 
 
   const tint = (kind: SessionLine['mark']) => (kind === 'failed' ? p.dangerText : kind === 'needs' ? p.warnText : p.label)
 
   // A filled row: the fill and its outer corners are a frame of drawings; only the inner box lights under the pointer
-  const filled = (key: string, name: (k: string) => RenderChildren, right: string, rightColour: string, mark: SessionLine['mark'] | undefined, open: boolean, onPress: () => void) => {
+  const filled = (k: string, name: (k: string) => RenderChildren, right: string, rightColour: string, mark: SessionLine['mark'] | undefined, open: boolean, onPress: () => void) => {
     const kids = (k: string, end: RenderChildren) => [
       strut(NATIVE_FILL_ROW - 2 * NATIVE_FILL_HOVER_Y),
       spaceX(`${k}-c`, NATIVE_CHEV_X - NATIVE_INSET - NATIVE_FILL_HOVER_X - NATIVE_FILL_HOVER_R),
@@ -219,70 +219,70 @@ export function drawSheet(el: El, sheet: Sheet, act: Actions, motion: boolean, c
       spaceX(`${k}-r`, NATIVE_RIGHT_PAD - NATIVE_FILL_HOVER_X - NATIVE_FILL_HOVER_R),
     ]
     return (
-    <Box key={key} flexDirection="column">
-      {spaceY(`${key}-gap`, NATIVE_FILL_GAP)}
+    <Box key={k} flexDirection="column">
+      {spaceY(`${k}-gap`, NATIVE_FILL_GAP)}
       <Box flexDirection="row">
-        <Box key={`${key}-row`} flexGrow={ONE} flexShrink={ONE} minWidth={ZERO} flexDirection="row" backgroundColor={p.fill}>
-          <Svg key={`${key}-fl`} source={rowPieceSvg('left', NATIVE_FILL_HOVER_X, NATIVE_FILL_ROW, 0, 0)} alt={CORNER_ALT} width={NATIVE_FILL_HOVER_X} height={NATIVE_FILL_ROW} />
-          <Box key={`${key}-fc`} flexGrow={ONE} flexShrink={ONE} minWidth={ZERO} flexDirection="column">
-            <Box key={`${key}-ft`} flexDirection="row">
-              <Svg key={`${key}-ftl`} source={rowPieceSvg('left', NATIVE_FILL_R - NATIVE_FILL_HOVER_X, NATIVE_FILL_HOVER_Y, NATIVE_FILL_HOVER_X, 0)} alt={CORNER_ALT} width={NATIVE_FILL_R - NATIVE_FILL_HOVER_X} height={NATIVE_FILL_HOVER_Y} />
-              <Box key={`${key}-ftm`} flexGrow={ONE} flexShrink={ONE}>{strut(NATIVE_FILL_HOVER_Y)}</Box>
-              <Svg key={`${key}-ftr`} source={rowPieceSvg('right', NATIVE_FILL_R - NATIVE_FILL_HOVER_X, NATIVE_FILL_HOVER_Y, NATIVE_FILL_HOVER_X, 0)} alt={CORNER_ALT} width={NATIVE_FILL_R - NATIVE_FILL_HOVER_X} height={NATIVE_FILL_HOVER_Y} />
+        <Box key={`${k}-row`} flexGrow={ONE} flexShrink={ONE} minWidth={ZERO} flexDirection="row" backgroundColor={p.fill}>
+          <Svg key={`${k}-fl`} source={rowPieceSvg('left', NATIVE_FILL_HOVER_X, NATIVE_FILL_ROW, 0, 0)} alt={CORNER_ALT} width={NATIVE_FILL_HOVER_X} height={NATIVE_FILL_ROW} />
+          <Box key={`${k}-fc`} flexGrow={ONE} flexShrink={ONE} minWidth={ZERO} flexDirection="column">
+            <Box key={`${k}-ft`} flexDirection="row">
+              <Svg key={`${k}-ftl`} source={rowPieceSvg('left', NATIVE_FILL_R - NATIVE_FILL_HOVER_X, NATIVE_FILL_HOVER_Y, NATIVE_FILL_HOVER_X, 0)} alt={CORNER_ALT} width={NATIVE_FILL_R - NATIVE_FILL_HOVER_X} height={NATIVE_FILL_HOVER_Y} />
+              <Box key={`${k}-ftm`} flexGrow={ONE} flexShrink={ONE}>{strut(NATIVE_FILL_HOVER_Y)}</Box>
+              <Svg key={`${k}-ftr`} source={rowPieceSvg('right', NATIVE_FILL_R - NATIVE_FILL_HOVER_X, NATIVE_FILL_HOVER_Y, NATIVE_FILL_HOVER_X, 0)} alt={CORNER_ALT} width={NATIVE_FILL_R - NATIVE_FILL_HOVER_X} height={NATIVE_FILL_HOVER_Y} />
             </Box>
-            {surface(`${key}-lit`, NATIVE_FILL_ROW - 2 * NATIVE_FILL_HOVER_Y, NATIVE_FILL_HOVER_R, p.fillHover, [
-              ...kids(key, right === '' ? null : <Text key={`${key}-right`} color={rightColour} size="footnote" tabular wrap="truncate-end">{right}</Text>),
-            ], 'fill', cover(`${key}-toggle`, 2 * NATIVE_FILL_HOVER_X, onPress))}
-            <Box key={`${key}-fb`} flexDirection="row">
-              <Svg key={`${key}-fbl`} source={rowPieceSvg('left', NATIVE_FILL_R - NATIVE_FILL_HOVER_X, NATIVE_FILL_HOVER_Y, NATIVE_FILL_HOVER_X, NATIVE_FILL_ROW - NATIVE_FILL_HOVER_Y)} alt={CORNER_ALT} width={NATIVE_FILL_R - NATIVE_FILL_HOVER_X} height={NATIVE_FILL_HOVER_Y} />
-              <Box key={`${key}-fbm`} flexGrow={ONE} flexShrink={ONE}>{strut(NATIVE_FILL_HOVER_Y)}</Box>
-              <Svg key={`${key}-fbr`} source={rowPieceSvg('right', NATIVE_FILL_R - NATIVE_FILL_HOVER_X, NATIVE_FILL_HOVER_Y, NATIVE_FILL_HOVER_X, NATIVE_FILL_ROW - NATIVE_FILL_HOVER_Y)} alt={CORNER_ALT} width={NATIVE_FILL_R - NATIVE_FILL_HOVER_X} height={NATIVE_FILL_HOVER_Y} />
+            {surface(`${k}-lit`, NATIVE_FILL_ROW - 2 * NATIVE_FILL_HOVER_Y, NATIVE_FILL_HOVER_R, p.fillHover, [
+              ...kids(k, right === '' ? null : <Text key={`${k}-right`} color={rightColour} size="footnote" tabular wrap="truncate-end">{right}</Text>),
+            ], 'fill', cover(`${k}-toggle`, 2 * NATIVE_FILL_HOVER_X, onPress))}
+            <Box key={`${k}-fb`} flexDirection="row">
+              <Svg key={`${k}-fbl`} source={rowPieceSvg('left', NATIVE_FILL_R - NATIVE_FILL_HOVER_X, NATIVE_FILL_HOVER_Y, NATIVE_FILL_HOVER_X, NATIVE_FILL_ROW - NATIVE_FILL_HOVER_Y)} alt={CORNER_ALT} width={NATIVE_FILL_R - NATIVE_FILL_HOVER_X} height={NATIVE_FILL_HOVER_Y} />
+              <Box key={`${k}-fbm`} flexGrow={ONE} flexShrink={ONE}>{strut(NATIVE_FILL_HOVER_Y)}</Box>
+              <Svg key={`${k}-fbr`} source={rowPieceSvg('right', NATIVE_FILL_R - NATIVE_FILL_HOVER_X, NATIVE_FILL_HOVER_Y, NATIVE_FILL_HOVER_X, NATIVE_FILL_ROW - NATIVE_FILL_HOVER_Y)} alt={CORNER_ALT} width={NATIVE_FILL_R - NATIVE_FILL_HOVER_X} height={NATIVE_FILL_HOVER_Y} />
             </Box>
           </Box>
-          <Svg key={`${key}-fr`} source={rowPieceSvg('right', NATIVE_FILL_HOVER_X, NATIVE_FILL_ROW, 0, 0)} alt={CORNER_ALT} width={NATIVE_FILL_HOVER_X} height={NATIVE_FILL_ROW} />
+          <Svg key={`${k}-fr`} source={rowPieceSvg('right', NATIVE_FILL_HOVER_X, NATIVE_FILL_ROW, 0, 0)} alt={CORNER_ALT} width={NATIVE_FILL_HOVER_X} height={NATIVE_FILL_ROW} />
         </Box>
       </Box>
     </Box>
   )
   }
 
-  const textRow = (key: string, words: string, colour: string) => (
-    <Box key={key} flexDirection="row" alignItems="center">
+  const textRow = (k: string, words: string, colour: string) => (
+    <Box key={k} flexDirection="row" alignItems="center">
       {strut(NATIVE_FLAT_ROW)}
-      {spaceX(`${key}-l`, FLAT_IN)}
+      {spaceX(`${k}-l`, FLAT_IN)}
       <Box width={ZERO} flexGrow={ONE} flexShrink={ONE} minWidth={ZERO}><Text color={colour} size="footnote">{words}</Text></Box>
-      {spaceX(`${key}-r`, FLAT_IN)}
+      {spaceX(`${k}-r`, FLAT_IN)}
     </Box>
   )
 
   const pressRow = (pr: Press) => (
-    <Box key={`${pr.key}-row`} flexDirection="row" alignItems="center">
+    <Box key={`${pr.slot}-row`} flexDirection="row" alignItems="center">
       {strut(NATIVE_FLAT_ROW)}
-      {spaceX(`${pr.key}-l`, FLAT_IN)}
-      {pill(pr.key, pr.button, () => act.fill(pr.fill))}
-      <Box key={`${pr.key}-rest`} width={ZERO} flexGrow={ONE} />
+      {spaceX(`${pr.slot}-l`, FLAT_IN)}
+      {pill(pr.slot, pr.button, () => act.fill(pr.fill))}
+      <Box key={`${pr.slot}-rest`} width={ZERO} flexGrow={ONE} />
     </Box>
   )
 
-  const failedRow = (key: string) => textRow(`${key}-bad`, W.failedPart, p.dangerText)
+  const failedRow = (k: string) => textRow(`${k}-bad`, W.failedPart, p.dangerText)
 
   // One part that throws shows "Could not show this" and the rest still draws
-  const guard = (key: string, make: () => RenderChildren): RenderChildren => {
+  const guard = (k: string, make: () => RenderChildren): RenderChildren => {
     try {
       return make()
     } catch {
-      return failedRow(key)
+      return failedRow(k)
     }
   }
 
   const sessionRows = sheet.sessions.lines.map(s =>
-    guard(s.key, () => {
-      if (s.bad) return failedRow(s.key)
+    guard(s.slot, () => {
+      if (s.bad) return failedRow(s.slot)
       // The whole row opens and closes it, not its name alone
       const name = (k: string) => <Text key={`${k}-title`} color={p.text} wrap="truncate-end">{s.title}</Text>
-      const body: Kids = [filled(s.key, name, s.right, tint(s.mark), s.mark, s.open, () => act.toggle(s.id))]
-      if (s.open) body.push(textRow(`${s.key}-note`, s.note, p.label))
-      return <Box key={`${s.key}-all`} flexDirection="column">{body}</Box>
+      const body: Kids = [filled(s.slot, name, s.right, tint(s.mark), s.mark, s.open, () => act.toggle(s.id))]
+      if (s.open) body.push(textRow(`${s.slot}-note`, s.note, p.label))
+      return <Box key={`${s.slot}-all`} flexDirection="column">{body}</Box>
     }),
   )
 
@@ -298,7 +298,7 @@ export function drawSheet(el: El, sheet: Sheet, act: Actions, motion: boolean, c
           {label('l-chat', W.groupChat, folds.chat, true)}
           {folds.chat.open ? guard('chat', () => chat) : null}
           {/* Under each button the gap filled rows keep, so it touches neither the next button nor the line of the group below */}
-          {folds.chat.open ? sheet.presses.flatMap(pr => [guard(pr.key, () => pressRow(pr)), spaceY(`${pr.key}-after`, NATIVE_FILL_GAP)]) : null}
+          {folds.chat.open ? sheet.presses.flatMap(pr => [guard(pr.slot, () => pressRow(pr)), spaceY(`${pr.slot}-after`, NATIVE_FILL_GAP)]) : null}
         </Box>
         {sheet.limits === undefined ? null : <Box key="g-limits" flexDirection="column">{label('l-limits', W.groupLimits, folds.limits)}{folds.limits.open ? guard('limits', () => limits) : null}</Box>}
         <Box key="g-sessions" flexDirection="column">

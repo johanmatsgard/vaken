@@ -10,7 +10,7 @@ import { wordsThatFit } from '../hooks/view'
 import { W } from '../hooks/words'
 import { MIN, HOUR, NOW, row, sheetOf, usage } from './kit'
 
-const helperLine = (s: Sheet) => s.chat.find(l => l.key === 'helper')
+const helperLine = (s: Sheet) => s.chat.find(l => l.slot === 'helper')
 
 test('a working session whose row has not changed for 20 minutes says how long it has been quiet', () => {
   const at = (ago: number) => sheetOf({ rows: [row('me', { lastReplyAt: NOW - MIN }), row('s1', { state: 'working', at: NOW - ago })] }).sessions.lines.find(l => l.id === 's1')
@@ -101,12 +101,12 @@ test('a session quiet for longer than its row is kept is forgotten and its timer
 })
 
 test('on hover the cost of a reply is said as a share of the limit, not money, and with no known time nothing is', () => {
-  const said = (ago: number | undefined) => sheetOf({ rows: [row('me', ago === undefined ? {} : { lastReplyAt: NOW - ago })] }).chat.find(l => l.key === 'cheap')
+  const said = (ago: number | undefined) => sheetOf({ rows: [row('me', ago === undefined ? {} : { lastReplyAt: NOW - ago })] }).chat.find(l => l.slot === 'cheap')
   expect([said(10 * MIN)?.detail, said(3 * HOUR)?.detail]).toEqual(['Saves your limit', 'Uses more limit'])
   expect(said(undefined)?.detail).toBeUndefined()
 })
 
 test('with an API key there is no plan limit, so the hover on Cheap to reply says nothing of one', () => {
   const s = sheetOf({ usage: usage({ rateLimits: [] }), rows: [row('me', { lastReplyAt: NOW - MIN })] })
-  expect(s.chat.find(l => l.key === 'cheap')?.detail).toBeUndefined()
+  expect(s.chat.find(l => l.slot === 'cheap')?.detail).toBeUndefined()
 })

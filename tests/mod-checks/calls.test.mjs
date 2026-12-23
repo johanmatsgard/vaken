@@ -145,3 +145,16 @@ test('helpers: a time said only in another call\'s row is seen', () => {
     assert.deepEqual(unsaid(d, table('every 5 min', 'e')), [])
   } finally { rmSync(d, { recursive: true }) }
 })
+
+// The directory refuses a .tsx file that gives something of its own the name its JSX may compile to (h, Fragment), or uses one as a value.
+// Seen in its scan of 4.2.1: a parameter named h in register.tsx.
+test('no .tsx file of the mod names anything h or Fragment', { skip }, () => {
+  const found = []
+  for (const f of codeFiles(MOD).filter(x => x.endsWith('.tsx'))) {
+    readFileSync(f, 'utf8').split(NL).forEach((line, i) => {
+      const code = line.replace(/\/\/.*$/, '').replace(/'[^']*'|"[^"]*"|`[^`]*`/g, '')
+      if (/(?<![\w$.])(?:h|Fragment)(?![\w$])/.test(code) || /(?<![\w$])(?:jsx_|jsxs_|jsxDEV_|Fragment_)\w*/.test(code)) found.push(`${f}:${i + 1}`)
+    })
+  }
+  assert.deepEqual(found, [], 'a name the JSX may compile to')
+})

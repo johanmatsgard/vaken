@@ -160,7 +160,7 @@ async function redraw($: EngineInterface, own: Own, force = false): Promise<void
 }
 
 // What tells progress: the chat's size and each helper's own signs
-const progressOf = (own: Own): string => JSON.stringify([own.model?.chat.tokens, [...(own.mem.helpers?.values() ?? [])].map(h => h.sig)])
+const progressOf = (own: Own): string => JSON.stringify([own.model?.chat.tokens, [...(own.mem.helpers?.values() ?? [])].map(x => x.sig)])
 
 // Writes what a session's start or a turn's start or end has to say to the row. A write that fails stays owed, and the next look tries it again
 async function payOwed($: EngineInterface, own: Own): Promise<void> {

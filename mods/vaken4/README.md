@@ -26,7 +26,8 @@ Not affiliated with Anthropic.
 
 - It never sends a message for you and never presses Enter for you.
 - It never shows a pop-up or a notification, and it never plays a sound.
-- It never writes a file, runs a program or contacts the network. It has no server and no telemetry.
+- It never writes a file, runs a program or contacts the network. It has no server and no telemetry. The one web address in its code is the SVG namespace (`http://www.w3.org/2000/svg`) that every drawing must carry; nothing is ever fetched from it or sent to it.
+- It never reads a key, a token or a password. The word `key` in its code is the app's own name for what tells two drawn elements apart.
 - It never reads or keeps the messages of your chats.
 - It never asks Claude to do anything and never allows or blocks a step.
 - It never changes a setting of yours.

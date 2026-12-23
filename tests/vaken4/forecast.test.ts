@@ -26,12 +26,12 @@ const rising = (n = 7): Sample[] => Array.from({ length: n }, (_, i) => ({ at: N
 // A limit row that says its run-out ("40% · runs out ~17:00", "20% · runs out ~Thu evening"); a row without one is no forecast
 const ROW_OF: Record<string, string> = { forecastFive: 'five', forecastWeek: 'week' }
 const forecastLine = (history: Sample[], key = 'forecastFive', over: Parameters<typeof sheetOf>[0] = {}) =>
-  (sheetOf({ history, ...over }).limits ?? []).find(l => l.key === ROW_OF[key] && /· runs out ~/.test(l.value))
+  (sheetOf({ history, ...over }).limits ?? []).find(l => l.slot === ROW_OF[key] && /· runs out ~/.test(l.value))
 
 test('a rising pace shows when the limit runs out, marked as an estimate with its basis', () => {
   // The last 30 min rise 6 points, so the 60 left take 300 min: 17:00
   const s = sheetOf({ history: rising(), usage: usage({ rateLimits: limits({}, '2026-11-30T20:00:00Z') }), zone: UTC24 })
-  const line = (s.limits ?? []).find(x => x.key === 'five')
+  const line = (s.limits ?? []).find(x => x.slot === 'five')
   expect(line?.label).toBe('Current session')
   expect(line?.value).toBe('40% · runs out ~17:00')
   expect(line?.detail).toBe('Resets 20:00')
@@ -78,8 +78,8 @@ test('a predicted run-out keeps the limits group open, even days away', () => {
   // The live case: 25% used 21 hours into a week that resets Monday 10:00, a run-out on Thursday night
   const now = Date.parse('2026-12-01T07:00:00Z')
   const s = sheetOf({ now, usageAt: now, rows: [row('me', { lastReplyAt: now - MIN })], history: [], usage: usage({ rateLimits: limits({ five_hour: 10, seven_day: 25 }, '2026-12-07T10:00:00Z') }) })
-  expect((s.limits ?? []).find(l => l.key === 'week')?.value).toContain('· runs out ~Thu night')
-  expect((s.limits ?? []).find(l => l.key === 'week')?.tone).toBe('normal')
+  expect((s.limits ?? []).find(l => l.slot === 'week')?.value).toContain('· runs out ~Thu night')
+  expect((s.limits ?? []).find(l => l.slot === 'week')?.tone).toBe('normal')
   expect(s.folds.limits.quiet).toBe(false)
   expect(s.folds.limits.open).toBe(true)
 })
@@ -188,7 +188,7 @@ test('a one point dip from rounding does not restart the run, a real drop does',
 })
 
 test('99.5 percent is not a reached limit, only a real 100 percent is', () => {
-  const at = (p: number) => (sheetOf({ usage: usage({ rateLimits: limits({ five_hour: p }, '2026-11-30T20:00:00Z') }) }).limits ?? []).find(l => l.key === 'five')
+  const at = (p: number) => (sheetOf({ usage: usage({ rateLimits: limits({ five_hour: p }, '2026-11-30T20:00:00Z') }) }).limits ?? []).find(l => l.slot === 'five')
   expect(at(99.5)?.value).toBe('Only 1% left')
   expect(at(99.5)?.bar).toBe(99)
   expect(at(100)?.value).toBe('Limit reached · resets 20:00')
@@ -198,9 +198,9 @@ test('with both run-outs shown, each joins its own limit row and adds no row', (
   // The session rises 6 points in 30 min; the week is 30% used one day into a week that resets in six days
   const rate = [{ kind: 'five_hour', percentUsed: 40, resetsAt: '2026-11-30T20:00:00Z' }, { kind: 'seven_day', percentUsed: 30, resetsAt: '2026-12-06T12:00:00Z' }]
   const s = sheetOf({ history: rising(), usage: usage({ rateLimits: rate }), zone: UTC24 })
-  expect((s.limits ?? []).map(l => l.key)).toEqual(['five', 'week'])
-  expect((s.limits ?? []).find(l => l.key === 'five')?.value).toBe('40% · runs out ~17:00')
-  expect((s.limits ?? []).find(l => l.key === 'week')?.value).toMatch(/^30% · runs out ~/)
+  expect((s.limits ?? []).map(l => l.slot)).toEqual(['five', 'week'])
+  expect((s.limits ?? []).find(l => l.slot === 'five')?.value).toBe('40% · runs out ~17:00')
+  expect((s.limits ?? []).find(l => l.slot === 'week')?.value).toMatch(/^30% · runs out ~/)
 })
 
 test('a quiet session takes the newest week share another session wrote in the same window', () => {
@@ -270,7 +270,7 @@ test('one big jump is no pace: a run-out needs two rises', () => {
 
 test('a run-out left out because its figure is old does not hold the group open', () => {
   const over = (lastReplyAt: number) => sheetOf({ history: rising(), rows: [row('me', { lastReplyAt })], usage: usage({ rateLimits: limits({}, '2026-11-30T20:00:00Z') }) })
-  const said = (s: ReturnType<typeof sheetOf>) => [(s.limits ?? []).find(l => l.key === 'five')?.value, s.folds.limits.quiet]
+  const said = (s: ReturnType<typeof sheetOf>) => [(s.limits ?? []).find(l => l.slot === 'five')?.value, s.folds.limits.quiet]
   expect(said(over(NOW - MIN))).toEqual(['40% · runs out ~17:00', false])
   const old = sheetOf({ history: [...rising(), { at: NOW - 12 * MIN, five: 40 }].sort((a, b) => a.at - b.at), rows: [row('me', { lastReplyAt: NOW - 12 * MIN })], usage: usage({ rateLimits: limits({}, '2026-11-30T20:00:00Z') }) })
   expect(said(old)).toEqual(['40% · 12 min ago', true])
@@ -278,7 +278,7 @@ test('a run-out left out because its figure is old does not hold the group open'
 
 test('a window that ended never shows its old share, and its share is never written for the new one', async () => {
   const ended = limits({ five_hour: 100, seven_day: 20 }, '2026-11-30T11:30:00Z').map(l => (l.kind === 'seven_day' ? { ...l, resetsAt: '2026-12-04T10:00:00Z' } : l))
-  const five = (history: Sample[]) => (sheetOf({ history, usage: usage({ rateLimits: ended }) }).limits ?? []).find(l => l.key === 'five')
+  const five = (history: Sample[]) => (sheetOf({ history, usage: usage({ rateLimits: ended }) }).limits ?? []).find(l => l.slot === 'five')
   expect([five([])?.value, five([])?.tone]).toEqual(['Was reset 11:30', 'normal'])
   // the old window's last reading does not stand in; one another session wrote since the reset does
   expect(five([{ at: NOW - 40 * MIN, five: 98 }])?.value).toBe('Was reset 11:30')

@@ -12,12 +12,12 @@ export type Mark = 'new' | 'working' | 'waiting' | 'done' | 'failed' | 'needs'
 
 // A flat fact: its words, an optional bar. `short`: shorter words for the same value, the longest first, for a pane with no room for it;
 // `detail`: what takes the figure's place under the pointer
-export type Line = { key: string; label: string; value: string; short?: string[]; detail?: string; what: string; tone: Tone; bar?: number }
-export type Press = { key: string; button: string; name: string; says: string; fill: string }
+export type Line = { slot: string; label: string; value: string; short?: string[]; detail?: string; what: string; tone: Tone; bar?: number }
+export type Press = { slot: string; button: string; name: string; says: string; fill: string }
 // A worktree folder's name without the six-character code the app adds at its end ("tidy-notes-1c413a" reads "tidy-notes");
 // a code holds both letters and digits, so a date or a number at the end ("report-202412") stays
 export const plainName = (t: string): string => t.replace(/-(?=\d*[a-f])(?=[a-f]*\d)[0-9a-f]{6}$/, '') || t
-export type SessionLine = { key: string; id: string; title: string; right: string; what: string; mark: Mark; open: boolean; note: string; bad: boolean }
+export type SessionLine = { slot: string; id: string; title: string; right: string; what: string; mark: Mark; open: boolean; note: string; bad: boolean }
 // A group's fold: quiet when nothing in it needs the person; a quiet group shows its heading and summary only, until the
 // person opens it. A group that needs the person starts open. `id` is the press that opens and closes it.
 // `age` follows the summary when its figure is old; it is drawn apart, so a narrow pane cuts the words and never the age.
@@ -75,22 +75,22 @@ const oldWords = (m: Model, l: Dated, p: number): string | undefined =>
 const oldShort = (m: Model, l: Dated, p: number): string[] =>
   l.undated === true ? [W.w4UnknownShort(p)] : l.readAt !== undefined ? [W.w4Old(p, shortAgo(m.now - l.readAt))] : m.stale && m.ageMs !== undefined ? [W.w4Old(p, shortAgo(m.ageMs))] : []
 
-function limitLine(m: Model, key: string, label: string, said: string, l: Limit | undefined): Line {
+function limitLine(m: Model, slot: string, label: string, said: string, l: Limit | undefined): Line {
   const resets = l?.resetsAt === undefined ? '' : ` ${W.resets(dayTime(l.resetsAt, m.now, m.zone))}.`
   const what = `${said}${resets} ${m.ageMs !== undefined && l?.percent !== undefined ? givenNote(m, l) : readNote(m)}`
-  if (l?.endedAt !== undefined) return { key, label, value: W.wasReset(dayTime(l.endedAt, m.now, m.zone)), short: [W.wasResetShort(dayTime(l.endedAt, m.now, m.zone))], what, tone: 'normal' }
-  if (l === undefined || l.percent === undefined) return { key, label, value: W.notReported, what, tone: 'normal' }
+  if (l?.endedAt !== undefined) return { slot, label, value: W.wasReset(dayTime(l.endedAt, m.now, m.zone)), short: [W.wasResetShort(dayTime(l.endedAt, m.now, m.zone))], what, tone: 'normal' }
+  if (l === undefined || l.percent === undefined) return { slot, label, value: W.notReported, what, tone: 'normal' }
   // Inside a window that still runs a share does not fall on its own: an old high one still needs the person, and a reached limit stays reached
   const runs = l.resetsAt !== undefined && l.resetsAt > m.now
   // The 5-hour window ends within hours: its clock time alone is plain, also past midnight
-  const ends = l.resetsAt === undefined ? {} : { detail: W.resets(key === 'five' ? clockTime(l.resetsAt, m.zone) : dayTime(l.resetsAt, m.now, m.zone)) }
+  const ends = l.resetsAt === undefined ? {} : { detail: W.resets(slot === 'five' ? clockTime(l.resetsAt, m.zone) : dayTime(l.resetsAt, m.now, m.zone)) }
   const old = oldWords(m, l, l.percent)
-  if (old !== undefined && !(runs && l.percent >= FULL_PCT)) return { key, label, value: old, short: oldShort(m, l, l.percent), ...ends, what, tone: runs && l.percent >= HIGH_PCT && !m.stale ? 'warn' : 'normal', bar: l.percent }
+  if (old !== undefined && !(runs && l.percent >= FULL_PCT)) return { slot, label, value: old, short: oldShort(m, l, l.percent), ...ends, what, tone: runs && l.percent >= HIGH_PCT && !m.stale ? 'warn' : 'normal', bar: l.percent }
   const reset = l.resetsAt === undefined ? undefined : dayTime(l.resetsAt, m.now, m.zone)
   const full = l.percent >= FULL_PCT
   const high = l.percent >= HIGH_PCT
   const words = full && reset !== undefined ? W.reached(reset) : high ? W.low(l.percent) : W.used(l.percent)
-  const base = { key, label, ...ends, what, bar: l.percent, ...(full && reset !== undefined ? { short: [W.reachedShort] } : {}) }
+  const base = { slot, label, ...ends, what, bar: l.percent, ...(full && reset !== undefined ? { short: [W.reachedShort] } : {}) }
   return m.stale ? { ...base, value: aged(m, words), short: oldShort(m, l, l.percent), tone: 'normal' } : { ...base, value: words, tone: high ? 'warn' : 'normal' }
 }
 
@@ -98,7 +98,7 @@ function chatLines(m: Model): Line[] {
   const c = m.chat
   const sizeWords = !c.reported || c.percent === undefined ? W.notReported : c.replies !== undefined ? W.w2Replies(c.percent, c.replies) : c.near ? W.w2Near(c.percent) : W.w2Full(c.percent)
   const size: Line = {
-    key: 'size',
+    slot: 'size',
     label: W.w2Label,
     value: c.reported ? aged(m, sizeWords) : sizeWords,
     ...(c.reported && c.tokens !== undefined && c.window !== undefined ? { detail: W.w2Size(c.tokens, c.window) } : {}),
@@ -111,12 +111,12 @@ function chatLines(m: Model): Line[] {
   const soon = c.cache.kind === 'warm' && c.cache.minutes <= COLD_SOON_MIN && c.near && c.long && !m.stale
   // With an API key there is no plan limit to save
   const cost = c.login !== 'plan' ? {} : c.cache.kind === 'warm' ? { detail: W.w3Less } : c.cache.kind === 'cold' ? { detail: W.w3More } : {}
-  const cheap: Line = { key: 'cheap', label: W.w3Label, value: cacheWords, ...cost, what: W.w3What, tone: soon ? 'warn' : 'normal' }
+  const cheap: Line = { slot: 'cheap', label: W.w3Label, value: cacheWords, ...cost, what: W.w3What, tone: soon ? 'warn' : 'normal' }
   const out = [size, cheap]
   const q = m.quietHelper
   if (q !== undefined) {
     const [value = '', ...short] = HELPER_TASK_CUTS.map(most => W.helperValue(q.task, q.more, most))
-    out.push({ key: 'helper', label: W.helperLabel(shortAgo(q.ms)), value, short, what: W.helperWhat, tone: 'warn' })
+    out.push({ slot: 'helper', label: W.helperLabel(shortAgo(q.ms)), value, short, what: W.helperWhat, tone: 'warn' })
   }
   return out
 }
@@ -125,9 +125,9 @@ function pressesOf(m: Model): Press[] {
   const c = m.chat
   const out: Press[] = []
   // The face says "big enough to compact" from the compact point, so the Compact press shows from there too, once the cheap time is over
-  if ((c.near || c.high) && c.cache.kind === 'cold') out.push({ key: 'p2', button: W.p2Button, name: W.p2Name, says: W.p2Says, fill: W.p2Fill })
-  if (c.high) out.push({ key: 'p5', button: W.p5Button, name: W.p5Name, says: W.p5Says, fill: W.p5Fill })
-  if (c.fresh && !c.high) out.push({ key: 'p3', button: W.p3Button, name: W.p3Name, says: W.p3Says, fill: W.p3Fill })
+  if ((c.near || c.high) && c.cache.kind === 'cold') out.push({ slot: 'p2', button: W.p2Button, name: W.p2Name, says: W.p2Says, fill: W.p2Fill })
+  if (c.high) out.push({ slot: 'p5', button: W.p5Button, name: W.p5Name, says: W.p5Says, fill: W.p5Fill })
+  if (c.fresh && !c.high) out.push({ slot: 'p3', button: W.p3Button, name: W.p3Name, says: W.p3Says, fill: W.p3Fill })
   return out
 }
 
@@ -162,9 +162,9 @@ function limitLines(m: Model): Line[] | undefined {
     // As the limits: from HIGH_PCT it says what is left, in amber; all spent it says so plainly
     const high = cr.percent >= HIGH_PCT
     const words = oldWords(m, cr, cr.percent) ?? aged(m, high && cr.percent < FULL_PCT ? W.low(cr.percent) : W.used(cr.percent))
-    lines.push({ key: 'credits', label: W.w7Label, value: words, short: oldShort(m, cr, cr.percent), what: `${W.w7What} ${givenNote(m, cr)}`, tone: high && !m.stale ? 'warn' : 'normal', bar: cr.percent })
+    lines.push({ slot: 'credits', label: W.w7Label, value: words, short: oldShort(m, cr, cr.percent), what: `${W.w7What} ${givenNote(m, cr)}`, tone: high && !m.stale ? 'warn' : 'normal', bar: cr.percent })
   }
-  else if (cr.kind === 'not-reported') lines.push({ key: 'credits', label: W.w7Label, value: W.notReported, what: `${W.w7What} ${readNote(m)}`, tone: 'normal' })
+  else if (cr.kind === 'not-reported') lines.push({ slot: 'credits', label: W.w7Label, value: W.notReported, what: `${W.w7What} ${readNote(m)}`, tone: 'normal' })
   return lines
 }
 
@@ -178,12 +178,12 @@ const titleOf = (r: Row): string => (r.title.trim() === '' || /^local_/.test(r.t
 
 function sessionLine(m: Model, r: Row | BadRow, look: Look): SessionLine {
   return safe((): SessionLine => {
-    if (isBad(r)) return { key: `s-${r.id}`, id: r.id, title: W.failedPart, right: '', what: '', mark: 'waiting', open: false, note: '', bad: true }
+    if (isBad(r)) return { slot: `s-${r.id}`, id: r.id, title: W.failedPart, right: '', what: '', mark: 'waiting', open: false, note: '', bad: true }
     // A session that waits on the person says that and for how long, whatever its helpers count: it is the one thing to act on
     const need = needOf(r, m.now, m.slept)
     if (need !== undefined) {
       const said = W.w8For(W.markNeeds, agoWords(m.now - need.since))
-      return { key: `s-${r.id}`, id: r.id, title: titleOf(r), right: W.w8For(W.markNeeds, shortAgo(m.now - need.since)), what: `${said}. ${NEED_NOTE[need.kind]}. ${W.w8NeedsWhat}. ${W.w8What}`, mark: 'needs', open: look.open.has(r.id), note: W.w8Note(NEED_NOTE[need.kind]), bad: false }
+      return { slot: `s-${r.id}`, id: r.id, title: titleOf(r), right: W.w8For(W.markNeeds, shortAgo(m.now - need.since)), what: `${said}. ${NEED_NOTE[need.kind]}. ${W.w8NeedsWhat}. ${W.w8What}`, mark: 'needs', open: look.open.has(r.id), note: W.w8Note(NEED_NOTE[need.kind]), bad: false }
     }
     const counted = r.total !== undefined && r.done !== undefined
     // A session with helper agents has started: it never shows the empty New ring
@@ -197,8 +197,8 @@ function sessionLine(m: Model, r: Row | BadRow, look: Look): SessionLine {
     const means = quiet !== undefined ? W.w8NoteStuck(at) : mark === 'waiting' && !counted ? W.w8NoteStopped : W.w8NoteSince(at)
     const note = W.w8Note(counted ? `${said}. ${means}` : means)
     const shown = quiet === undefined ? right : counted ? W.w8QuietCount(right, quiet) : W.w8Quiet(quiet)
-    return { key: `s-${r.id}`, id: r.id, title: titleOf(r), right: shown, what: `${quiet === undefined ? said : `${said}. ${W.w8QuietWhat}`}. ${W.w8Hover(dayTime(r.at, m.now, m.zone))}. ${W.w8What}`, mark, open: look.open.has(r.id), note, bad: false }
-  }, { key: `s-${r.id}`, id: r.id, title: W.failedPart, right: '', what: '', mark: 'waiting', open: false, note: '', bad: true })
+    return { slot: `s-${r.id}`, id: r.id, title: titleOf(r), right: shown, what: `${quiet === undefined ? said : `${said}. ${W.w8QuietWhat}`}. ${W.w8Hover(dayTime(r.at, m.now, m.zone))}. ${W.w8What}`, mark, open: look.open.has(r.id), note, bad: false }
+  }, { slot: `s-${r.id}`, id: r.id, title: W.failedPart, right: '', what: '', mark: 'waiting', open: false, note: '', bad: true })
 }
 
 // A quiet group starts closed and one that needs the person starts open; either opens and closes by its heading
@@ -270,13 +270,13 @@ export function buildSheet(m: Model, look: Look): Sheet {
   const calm = (ls: Line[]) => ls.every(l => l.tone !== 'warn')
   const needs = m.sessions.some(calls)
   const c = m.chat
-  const amber = (ls: Line[]) => ls.filter(l => l.tone === 'warn').map(l => l.key)
+  const amber = (ls: Line[]) => ls.filter(l => l.tone === 'warn').map(l => l.slot)
   const outs = [...(saysRunOut(m, m.limits.five, m.limits.forecastFive) ? ['five'] : []), ...(saysRunOut(m, m.limits.week, m.limits.forecastWeek) ? ['week'] : [])]
   // A session that waits again is a new need, so the time it began is part of its name
   const callers = m.sessions.filter(calls).map(r => (isBad(r) ? r.id : `${r.id} ${r.state} ${r.since}${isNeed(m, r) ? ` ${r.needsAt}` : ''}`))
   const tight = safe(() => limitsSummary(m), { words: W.notReported })
   const folds = safe(() => ({
-    chat: fold(look, 'g-chat', calm(chat) && presses.length === 0, c.reported && c.percent !== undefined ? W.foldChat(c.percent) : W.notReported, [...amber(chat), ...presses.map(p => p.key)], c.reported ? foldAgeOf(m, {}) : undefined),
+    chat: fold(look, 'g-chat', calm(chat) && presses.length === 0, c.reported && c.percent !== undefined ? W.foldChat(c.percent) : W.notReported, [...amber(chat), ...presses.map(p => p.slot)], c.reported ? foldAgeOf(m, {}) : undefined),
     // A predicted run-out comes before the reset by its rule, so it needs the person even while hours away: the group stays open
     limits: fold(look, 'g-limits', calm(limits ?? []) && outs.length === 0, tight.words, [...new Set([...amber(limits ?? []), ...outs])], tight.age),
     // With no other session the group stays open, so its own line says so instead of a quiet that hides it

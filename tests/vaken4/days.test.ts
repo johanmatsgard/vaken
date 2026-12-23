@@ -40,7 +40,7 @@ function chat(limits: RateLimit[]) {
   const see = async (after = 0) => {
     c.at += after
     const sheet = buildSheet(await look(r, UTC24, false, c.mem), CLOSED)
-    return Object.fromEntries([...sheet.chat, ...(sheet.limits ?? [])].map(l => [l.key, l.value]))
+    return Object.fromEntries([...sheet.chat, ...(sheet.limits ?? [])].map(l => [l.slot, l.value]))
   }
   return { c, see }
 }
@@ -119,7 +119,7 @@ test('a clock that was set back leaves the figures without a date, never with a 
 })
 
 test('a size the app does not give has no age', () => {
-  expect(sheetOf({ usage: usage({ context: { window: 200_000 } }), usageAt: NOW - 3 * MIN }).chat.find(l => l.key === 'size')?.value).toBe('Not reported')
+  expect(sheetOf({ usage: usage({ context: { window: 200_000 } }), usageAt: NOW - 3 * MIN }).chat.find(l => l.slot === 'size')?.value).toBe('Not reported')
 })
 
 test('a session at work whose row was dropped after a day is listed again, a quiet one is not', async () => {

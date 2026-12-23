@@ -13,7 +13,7 @@ import type { Memory, Reach } from '../hooks/look'
 import { CLOSED, HOUR, MIN, NOW, UNUSED, UTC12, agents, limits, row, sheetOf, usage, wordsOf } from './kit'
 import type { Look } from '../hooks/sheet'
 
-const line = (s: Sheet, key: string) => [...s.chat, ...(s.limits ?? [])].find(l => l.key === key)
+const line = (s: Sheet, key: string) => [...s.chat, ...(s.limits ?? [])].find(l => l.slot === key)
 const BIG = usage({ context: { tokens: 160_000, window: 200_000, percent: 80 } })
 
 test('W2 chat size says how full, with a bar and the tokens on hover', () => {
@@ -30,7 +30,7 @@ test('W2 a long chat in a large window stays calm: the words and the figure agre
   const wide = usage({ context: { tokens: 140_000, window: 1_000_000, percent: 14 } })
   const size = line(sheetOf({ usage: wide }), 'size')
   expect([size?.value, size?.tone]).toEqual(['14% full · long chat', 'normal'])
-  expect(sheetOf({ usage: wide }).presses.map(p => p.key)).not.toContain('p5')
+  expect(sheetOf({ usage: wide }).presses.map(p => p.slot)).not.toContain('p5')
 })
 
 test('W8 a session with no readable title shows a plain word, never its id', () => {
@@ -68,12 +68,12 @@ test('W6 a high row turns amber and says how much is left', () => {
 })
 
 test('W6 a model name with a number keeps it', () => {
-  const l = (sheetOf({ usage: usage({ rateLimits: limits({ seven_day_sonnet_4: 25 }) }) }).limits ?? []).find(x => x.key === 'seven_day_sonnet_4')
+  const l = (sheetOf({ usage: usage({ rateLimits: limits({ seven_day_sonnet_4: 25 }) }) }).limits ?? []).find(x => x.slot === 'seven_day_sonnet_4')
   expect(l?.label).toBe('Week (Sonnet 4)')
 })
 
 test('W6 a model row stays out of the way while the whole week is tighter and it is not low', () => {
-  const keys = (opus: number) => (sheetOf({ usage: usage({ rateLimits: limits({ seven_day: 40, seven_day_opus: opus }) }) }).limits ?? []).map(l => l.key)
+  const keys = (opus: number) => (sheetOf({ usage: usage({ rateLimits: limits({ seven_day: 40, seven_day_opus: opus }) }) }).limits ?? []).map(l => l.slot)
   expect(keys(10)).toEqual(['five', 'week'])
   expect(keys(40)).toContain('seven_day_opus')
 })
@@ -128,28 +128,28 @@ test('W11 welcome back says the break, what finished and what failed', () => {
 
 test('P2 compact shows only when big and cold, with the exact text', () => {
   const cold = sheetOf({ usage: BIG, rows: [row('me', { lastReplyAt: NOW - 90 * MIN })] }).presses
-  expect(cold.map(p => p.key)).toEqual(['p2', 'p5'])
+  expect(cold.map(p => p.slot)).toEqual(['p2', 'p5'])
   expect(cold[0]?.fill).toBe('/compact keep: goal, changed files, open steps')
-  expect(sheetOf({ usage: BIG }).presses.map(p => p.key)).toEqual(['p5'])
+  expect(sheetOf({ usage: BIG }).presses.map(p => p.slot)).toEqual(['p5'])
 })
 
 test('P2 compact also shows past the compact point in a large window, where the face says long chat', () => {
   const wide = usage({ context: { tokens: 140_000, window: 1_000_000, percent: 14 } })
   const s = sheetOf({ usage: wide, rows: [row('me', { lastReplyAt: NOW - 90 * MIN })] })
   expect(line(s, 'size')?.value).toContain('long chat')
-  expect(s.presses.map(p => p.key)).toEqual(['p2'])
-  expect(sheetOf({ usage: wide, rows: [row('me', { lastReplyAt: NOW - 2 * MIN })] }).presses.map(p => p.key)).toEqual([])
+  expect(s.presses.map(p => p.slot)).toEqual(['p2'])
+  expect(sheetOf({ usage: wide, rows: [row('me', { lastReplyAt: NOW - 2 * MIN })] }).presses.map(p => p.slot)).toEqual([])
 })
 
 test('P3 plan first shows on a fresh chat with the full chat box text', () => {
   const p = sheetOf({ rows: [row('me')], usage: UNUSED }).presses
-  expect(p.map(x => x.key)).toEqual(['p3'])
+  expect(p.map(x => x.slot)).toEqual(['p3'])
   expect(p[0]?.fill).toBe('Plan first, then build: list the steps, name the files you will change and what could go wrong. Wait for my yes before you edit anything.')
   expect(p[0]?.says).toBe('New chat: plan the work')
 })
 
 test('P5 handoff shows on a long chat with the full chat box text', () => {
-  const p = sheetOf({ usage: BIG }).presses.find(x => x.key === 'p5')
+  const p = sheetOf({ usage: BIG }).presses.find(x => x.slot === 'p5')
   expect(p?.fill).toBe('Write a handoff note: what we set out to do, what is done, what is left, the files that changed and the next step. Keep it under 20 lines.')
   expect([p?.button, p?.says]).toEqual(['Draft a handoff request', 'Long chat: start fresh'])
 })
@@ -157,7 +157,7 @@ test('P5 handoff shows on a long chat with the full chat box text', () => {
 test('no Answer press and no word of the old Needs your input group is left in the table', () => {
   expect(Object.keys(W).filter(k => /^(p1|w1)[A-Z]|altRing/.test(k))).toEqual([])
   expect(Object.values(W).filter(v => typeof v === 'string' && /needs your input/i.test(v))).toEqual([])
-  expect(sheetOf().presses.map(p => p.key)).not.toContain('p1')
+  expect(sheetOf().presses.map(p => p.slot)).not.toContain('p1')
 })
 
 test('state high use is amber and says how much is left, not colour alone', () => {
@@ -340,7 +340,7 @@ test('welcome back with times: the break, the clock time it began, and what fini
 })
 
 test('presses that fit the moment: Plan first on a fresh chat, Compact on a big cold one, Handoff on a high one, none on a calm one', () => {
-  const keys = (s: Sheet) => s.presses.map(p => p.key)
+  const keys = (s: Sheet) => s.presses.map(p => p.slot)
   expect(keys(sheetOf({ rows: [row('me')], usage: UNUSED }))).toEqual(['p3'])
   expect(keys(sheetOf({ usage: BIG, rows: [row('me', { lastReplyAt: NOW - 90 * MIN })] }))).toContain('p2')
   expect(keys(sheetOf({ usage: BIG }))).toContain('p5')

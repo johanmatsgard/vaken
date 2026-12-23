@@ -186,7 +186,7 @@ test('only what opens, closes or acts lights under the pointer: a heading does, 
   expect(press && keyOf(press)).toBe('s-other-toggle')
   expect(String(props(press as Node).label).trim()).toBe('')
   const s = sheetOf()
-  const facts = [...s.chat, ...(s.limits ?? [])].map(l => boxes.find(n => keyOf(n) === l.key)).filter((n): n is Node => n !== undefined)
+  const facts = [...s.chat, ...(s.limits ?? [])].map(l => boxes.find(n => keyOf(n) === l.slot)).filter((n): n is Node => n !== undefined)
   expect(facts.length).toBeGreaterThan(0)
   for (const box of facts) expect(hoverOf(box), `the fact ${keyOf(box)} lights`).toBeUndefined()
 })
@@ -274,7 +274,7 @@ test('a ready-made ask fills the chat box with its full text and nothing is sent
   // a double click adds it once
   await pane.press({ key: 'p3' })
   expect(world.filled.length).toBe(1)
-  expect(world.filled[0]).toBe(sheetOf({ rows: [row('me')], usage: UNUSED }).presses.find(p => p.key === 'p3')?.fill)
+  expect(world.filled[0]).toBe(sheetOf({ rows: [row('me')], usage: UNUSED }).presses.find(p => p.slot === 'p3')?.fill)
 })
 
 test('a press is the own button of the app: a native chip, not a plain one and not a drawn pill', async ($, on) => {
