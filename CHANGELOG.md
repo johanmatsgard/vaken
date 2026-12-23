@@ -16,7 +16,7 @@ Each group's heading is drawn like the app's own settings rows, with a small arr
 
 What changed from the old vaken:
 
-- Gone: the safety stop, the answer and allow buttons of Needs you, stopped steps, away mode, undo copies, agent set-up, memory and notes, the done check, Settings and the views. The plugin directory accepts only plugins that read and show.
+- Gone: the safety stop, the answer and allow buttons of Needs you, stopped steps, away mode, undo copies, agent set-up, memory and notes, the done check, Settings and the views. vaken now only reads and shows.
 - vaken never writes a file, runs a program, uses the network, sends a message or asks Claude to do anything.
 - It stores one small row per session and a short history of usage percentages, each deleted after a day, and two kinds of small marks for the welcome back. It never stores chat text.
 - To update: `claude plugin marketplace update vaken`, then `claude plugin update vaken@vaken`, then a new session. Each start removes the old version's store keys. Files the old version wrote stay until you delete them: docs/UNINSTALL.md lists them.

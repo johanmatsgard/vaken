@@ -58,7 +58,7 @@ Its only store is one small row per session (its id, the folder name, a state wo
 
 ## Coming from the old vaken
 
-vaken 4 is a new start. The old vaken (up to 3.7) did much more: a safety stop for risky commands, a needs-you list, away mode, undo copies, agent set-up and more. The plugin directory accepts only plugins that read and show, so vaken 4 keeps what helps most and does it without touching anything.
+vaken 4 is a new start. The old vaken (up to 3.7) did much more: a safety stop for risky commands, a needs-you list, away mode, undo copies, agent set-up and more. The plugin directory turned the old one down for doing too much on its own. So vaken 4 keeps what helps most and does it without touching anything.
 
 - **Updating** takes the two commands below, then a new session. Each start removes what the old version left in the plugin store. Close chats that still run the old version: they keep writing to it until they end.
 
@@ -82,7 +82,7 @@ vaken 4 is a new start. The old vaken (up to 3.7) did much more: a safety stop f
 
 **Does "Needs you" pop up or make a sound?** No. vaken never notifies. The row turns amber, moves to the top, and the Sessions group opens. The app's own sidebar and notifications do the rest.
 
-**Can it stop a risky command?** No. That needs a plugin that can block steps, which the directory does not accept. Use Claude Code's own permission settings.
+**Can it stop a risky command?** No. vaken only reads and shows; it never blocks a step. Use Claude Code's own permission settings.
 
 **Does it work on Windows?** Yes, on Windows 11.
 
